@@ -201,12 +201,7 @@ impl TextModel {
 
     /// Applies non-overlapping edits (any order) as one undo group.
     /// Returns, for each edit in ascending order, its start offset in the new text.
-    pub fn apply(
-        &mut self,
-        mut edits: Vec<Edit>,
-        selections_before: Vec<Selection>,
-        kind: EditKind,
-    ) -> Vec<usize> {
+    pub fn apply(&mut self, mut edits: Vec<Edit>, selections_before: Vec<Selection>, kind: EditKind) -> Vec<usize> {
         edits.sort_by_key(|e| e.start);
         let mut records = Vec::with_capacity(edits.len());
         let mut new_starts = Vec::with_capacity(edits.len());
@@ -226,9 +221,7 @@ impl TextModel {
         }
         self.version += 1;
         self.redo.clear();
-        let merge = kind == EditKind::Typing
-            && self.can_merge_typing
-            && self.undo.last().map(|g| g.kind == EditKind::Typing).unwrap_or(false);
+        let merge = kind == EditKind::Typing && self.can_merge_typing && self.undo.last().map(|g| g.kind == EditKind::Typing).unwrap_or(false);
         if merge {
             // Typing continues the previous group: replay is still correct because each
             // group's records are in its own coordinates; keep them as a sub-sequence.
@@ -315,11 +308,7 @@ mod tests {
     #[test]
     fn undo_redo_multi_edit() {
         let mut m = TextModel::new("one two three");
-        m.apply(
-            vec![Edit { start: 0, end: 3, text: "1".into() }, Edit { start: 8, end: 13, text: "3!".into() }],
-            vec![],
-            EditKind::Other,
-        );
+        m.apply(vec![Edit { start: 0, end: 3, text: "1".into() }, Edit { start: 8, end: 13, text: "3!".into() }], vec![], EditKind::Other);
         assert_eq!(m.text(), "1 two 3!");
         m.undo();
         assert_eq!(m.text(), "one two three");

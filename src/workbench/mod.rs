@@ -477,7 +477,13 @@ impl Workbench {
             defs.font_data.insert("editor".into(), std::sync::Arc::new(egui::FontData::from_owned(b)));
             defs.families.get_mut(&egui::FontFamily::Monospace).unwrap().insert(0, "editor".into());
         }
-        let ui_files: &[&str] = if cfg!(windows) { &["segoeui.ttf"] } else if cfg!(target_os = "macos") { &[] } else { &["DejaVuSans.ttf"] };
+        let ui_files: &[&str] = if cfg!(windows) {
+            &["segoeui.ttf"]
+        } else if cfg!(target_os = "macos") {
+            &[]
+        } else {
+            &["DejaVuSans.ttf"]
+        };
         'ui: for f in ui_files {
             for d in &dirs {
                 if let Ok(b) = std::fs::read(d.join(f)) {
@@ -827,7 +833,8 @@ impl Workbench {
 
     pub fn context_key(&self, ctx: &Context, key: &str) -> Option<String> {
         let t = || Some("true".to_string());
-        let text_input = ctx.memory(|m| m.focused()).map(|id| Some(id) != Some(editor_view::editor_id()) && Some(id) != Some(panel::terminal_id())).unwrap_or(false);
+        let text_input =
+            ctx.memory(|m| m.focused()).map(|id| Some(id) != Some(editor_view::editor_id()) && Some(id) != Some(panel::terminal_id())).unwrap_or(false);
         match key {
             "editorTextFocus" | "editorFocus" if self.focus == Focus::Editor && self.quick.is_none() && !text_input && self.dialog.is_none() => t(),
             "inputFocus" if text_input => t(),
@@ -850,7 +857,13 @@ impl Workbench {
         for ev in events {
             let Event::Key { key, pressed: true, modifiers, .. } = ev else { continue };
             let Some(name) = key_name(key) else { continue };
-            let combo = KeyCombo { ctrl: modifiers.ctrl, shift: modifiers.shift, alt: modifiers.alt, meta: modifiers.mac_cmd || (cfg!(not(target_os = "macos")) && false), key: name };
+            let combo = KeyCombo {
+                ctrl: modifiers.ctrl,
+                shift: modifiers.shift,
+                alt: modifiers.alt,
+                meta: modifiers.mac_cmd || (cfg!(not(target_os = "macos")) && false),
+                key: name,
+            };
             // The terminal keeps most keys (VS Code's commandsToSkipShell lets these through).
             if self.focus == Focus::Terminal && self.panel_visible && self.panel_view == PanelView::Terminal && self.quick.is_none() {
                 let mut seq = self.chord.clone();
@@ -959,7 +972,12 @@ impl Workbench {
             self.last_autosave_check = Instant::now();
             if self.settings.string("files.autoSave") == "afterDelay" {
                 let delay = Duration::from_millis(self.settings.get("files.autoSaveDelay").as_u64().unwrap_or(1000));
-                let ids: Vec<u64> = self.docs.iter().filter(|(_, d)| d.path.is_some() && d.ed.model.is_dirty() && d.last_edit.map(|t| t.elapsed() >= delay).unwrap_or(false)).map(|(i, _)| *i).collect();
+                let ids: Vec<u64> = self
+                    .docs
+                    .iter()
+                    .filter(|(_, d)| d.path.is_some() && d.ed.model.is_dirty() && d.last_edit.map(|t| t.elapsed() >= delay).unwrap_or(false))
+                    .map(|(i, _)| *i)
+                    .collect();
                 for id in ids {
                     self.save_doc(id, false);
                 }
@@ -1074,7 +1092,11 @@ impl eframe::App for Workbench {
 
         // Window title like VS Code: "file - folder - app".
         let title = {
-            let file = self.active_doc_id().and_then(|id| self.docs.get(&id)).map(|d| format!("{}{} - ", if d.is_dirty() { "● " } else { "" }, d.title())).unwrap_or_default();
+            let file = self
+                .active_doc_id()
+                .and_then(|id| self.docs.get(&id))
+                .map(|d| format!("{}{} - ", if d.is_dirty() { "● " } else { "" }, d.title()))
+                .unwrap_or_default();
             let folder = self.folder.as_ref().and_then(|f| f.file_name()).map(|n| format!("{} - ", n.to_string_lossy())).unwrap_or_default();
             format!("{file}{folder}Open RustIDE")
         };

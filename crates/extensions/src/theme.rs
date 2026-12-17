@@ -122,7 +122,12 @@ impl Theme {
             }
         }
         for (scopes, fg) in tokens {
-            t.rules.push(TokenRule { scopes: scopes.split(',').map(|s| s.trim().to_string()).collect(), foreground: parse_hex(fg), bold: false, italic: false });
+            t.rules.push(TokenRule {
+                scopes: scopes.split(',').map(|s| s.trim().to_string()).collect(),
+                foreground: parse_hex(fg),
+                bold: false,
+                italic: false,
+            });
         }
         t
     }

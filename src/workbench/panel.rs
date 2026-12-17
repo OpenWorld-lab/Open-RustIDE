@@ -20,7 +20,9 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
     let tr = Rect::from_min_size(rect.min, vec2(rect.width(), title_h));
     let mut x = tr.min.x + 12.0;
     let problems = wb.problems.values().map(|v| v.len()).sum::<usize>();
-    for (view, label) in [(PanelView::Problems, "PROBLEMS"), (PanelView::Output, "OUTPUT"), (PanelView::DebugConsole, "DEBUG CONSOLE"), (PanelView::Terminal, "TERMINAL")] {
+    for (view, label) in
+        [(PanelView::Problems, "PROBLEMS"), (PanelView::Output, "OUTPUT"), (PanelView::DebugConsole, "DEBUG CONSOLE"), (PanelView::Terminal, "TERMINAL")]
+    {
         let g = ui.painter().layout_no_wrap(label.into(), FontId::proportional(11.0), pal.fg);
         let extra = if view == PanelView::Problems && problems > 0 { 24.0 } else { 0.0 };
         let r = Rect::from_min_size(pos2(x, tr.min.y), vec2(g.size().x + 16.0 + extra, title_h));
@@ -67,15 +69,14 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
             wb.actions.push(Action::Run("workbench.action.terminal.new".into(), None));
         }
     }
-    if (wb.panel_view == PanelView::Output || wb.panel_view == PanelView::DebugConsole)
-        && action(ui, Icon::Trash, "Clear") {
-            if wb.panel_view == PanelView::Output {
-                let ch = wb.output_channel.clone();
-                wb.output.retain(|(c, _)| *c != ch);
-            } else {
-                wb.debug.console.clear();
-            }
+    if (wb.panel_view == PanelView::Output || wb.panel_view == PanelView::DebugConsole) && action(ui, Icon::Trash, "Clear") {
+        if wb.panel_view == PanelView::Output {
+            let ch = wb.output_channel.clone();
+            wb.output.retain(|(c, _)| *c != ch);
+        } else {
+            wb.debug.console.clear();
         }
+    }
     let body = Rect::from_min_max(pos2(rect.min.x, tr.max.y), rect.max);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body.shrink2(vec2(0.0, 0.0))).id_salt("panel-body"));
     child.set_clip_rect(body);
@@ -126,7 +127,13 @@ fn problems_view(wb: &mut Workbench, ui: &mut egui::Ui) {
                 icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 40.0, r.center().y), vec2(14.0, 14.0)), icon, col);
                 let msg = d.message.lines().next().unwrap_or("").to_string();
                 let mr = ui.painter().text(pos2(r.min.x + 54.0, r.center().y), Align2::LEFT_CENTER, msg, FontId::proportional(style::UI_FONT), pal.fg);
-                let src = format!("{}{} [Ln {}, Col {}]", d.source, if d.code.is_empty() { String::new() } else { format!("({})", d.code) }, d.range.start.0 + 1, d.range.start.1 + 1);
+                let src = format!(
+                    "{}{} [Ln {}, Col {}]",
+                    d.source,
+                    if d.code.is_empty() { String::new() } else { format!("({})", d.code) },
+                    d.range.start.0 + 1,
+                    d.range.start.1 + 1
+                );
                 ui.painter().text(pos2(mr.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, src, FontId::proportional(12.0), pal.desc);
                 if resp.clicked() {
                     open = Some((path.clone(), Position::new(d.range.start.0, d.range.start.1)));
@@ -290,7 +297,9 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
     }
     let focused = resp.has_focus();
     if focused {
-        ui.ctx().memory_mut(|m| m.set_focus_lock_filter(terminal_id(), egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: true }));
+        ui.ctx().memory_mut(|m| {
+            m.set_focus_lock_filter(terminal_id(), egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: true })
+        });
     }
     let tab = &mut wb.terminals[wb.active_terminal];
     // Scrollback with the wheel.
@@ -385,7 +394,14 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
             }
             let mut s = String::new();
             let mut j = c;
-            while j < line.len() && line[j].fg == cell.fg && line[j].bold == cell.bold && line[j].inverse == cell.inverse && line[j].dim == cell.dim && line[j].bg == cell.bg && line[j].underline == cell.underline {
+            while j < line.len()
+                && line[j].fg == cell.fg
+                && line[j].bold == cell.bold
+                && line[j].inverse == cell.inverse
+                && line[j].dim == cell.dim
+                && line[j].bg == cell.bg
+                && line[j].underline == cell.underline
+            {
                 s.push(line[j].ch);
                 j += 1;
             }

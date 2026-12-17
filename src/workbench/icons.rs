@@ -113,10 +113,12 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             p.add(Shape::line(vec![at(-2.0, -6.0), at(-5.0, -3.0), at(-2.0, 0.0)], st));
         }
         Icon::Refresh | Icon::Sync => {
-            let pts: Vec<Pos2> = (0..=20).map(|i| {
-                let a = 0.6 + i as f32 / 20.0 * 5.0;
-                pos2(c.x + a.cos() * 5.5 * u, c.y + a.sin() * 5.5 * u)
-            }).collect();
+            let pts: Vec<Pos2> = (0..=20)
+                .map(|i| {
+                    let a = 0.6 + i as f32 / 20.0 * 5.0;
+                    pos2(c.x + a.cos() * 5.5 * u, c.y + a.sin() * 5.5 * u)
+                })
+                .collect();
             let end = *pts.last().unwrap();
             p.add(Shape::line(pts, st));
             line(end, pos2(end.x + 3.0 * u, end.y - 0.5 * u));

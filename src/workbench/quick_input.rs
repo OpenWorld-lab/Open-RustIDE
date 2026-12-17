@@ -59,8 +59,18 @@ impl Workbench {
             let col = parts.next().and_then(|x| x.trim().parse::<usize>().ok()).unwrap_or(1);
             let n = self.active_doc().map(|d| d.ed.model.line_count()).unwrap_or(0);
             return match (line, self.active_doc().and_then(|d| d.path.clone())) {
-                (Some(l), Some(p)) => vec![(format!("Go to line {l}, character {col}"), String::new(), vec![], Action::Open { path: p, pos: Some(Position::new(l.saturating_sub(1), col.saturating_sub(1))), preview: false })],
-                _ => vec![(format!("Current line count: {n}. Type a line number between 1 and {n} to navigate to."), String::new(), vec![], Action::Run("noop".into(), None))],
+                (Some(l), Some(p)) => vec![(
+                    format!("Go to line {l}, character {col}"),
+                    String::new(),
+                    vec![],
+                    Action::Open { path: p, pos: Some(Position::new(l.saturating_sub(1), col.saturating_sub(1))), preview: false },
+                )],
+                _ => vec![(
+                    format!("Current line count: {n}. Type a line number between 1 and {n} to navigate to."),
+                    String::new(),
+                    vec![],
+                    Action::Run("noop".into(), None),
+                )],
             };
         }
         if text.starts_with('@') {
@@ -70,7 +80,9 @@ impl Workbench {
         if self.quick.as_ref().unwrap().files.is_none() {
             let files = match &self.folder {
                 Some(f) => {
-                    let ex = rustide_files::glob::GlobSet::from_map(&self.settings.get("files.exclude")).merge(rustide_files::glob::GlobSet::from_map(&self.settings.get("search.exclude"))).merge(rustide_files::search::gitignore(f));
+                    let ex = rustide_files::glob::GlobSet::from_map(&self.settings.get("files.exclude"))
+                        .merge(rustide_files::glob::GlobSet::from_map(&self.settings.get("search.exclude")))
+                        .merge(rustide_files::search::gitignore(f));
                     rustide_files::search::list_files(f, &ex, 50_000)
                 }
                 None => Vec::new(),
@@ -87,7 +99,14 @@ impl Workbench {
                 .filter_map(|d| d.path.clone())
                 .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), rel(&root, &p), vec![], Action::Open { path: p, pos: None, preview: false }))
                 .collect();
-            v.extend(files.iter().take(200).map(|p| (p.file_name().unwrap_or_default().to_string_lossy().into_owned(), rel(&root, p), vec![], Action::Open { path: p.clone(), pos: None, preview: false })));
+            v.extend(files.iter().take(200).map(|p| {
+                (
+                    p.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                    rel(&root, p),
+                    vec![],
+                    Action::Open { path: p.clone(), pos: None, preview: false },
+                )
+            }));
             v.dedup_by(|a, b| a.1 == b.1 && a.0 == b.0);
             return v;
         }
@@ -112,11 +131,8 @@ fn rel(root: &std::path::Path, p: &std::path::Path) -> String {
 }
 
 fn rank(items: Vec<(String, String, Action)>, q: &str) -> Vec<(String, String, Vec<usize>, Action)> {
-    let mut v: Vec<(i32, usize, String, String, Vec<usize>, Action)> = items
-        .into_iter()
-        .enumerate()
-        .filter_map(|(i, (l, d, a))| rustide_files::fuzzy::score(q, &l).map(|(s, p)| (s, i, l, d, p, a)))
-        .collect();
+    let mut v: Vec<(i32, usize, String, String, Vec<usize>, Action)> =
+        items.into_iter().enumerate().filter_map(|(i, (l, d, a))| rustide_files::fuzzy::score(q, &l).map(|(s, p)| (s, i, l, d, p, a))).collect();
     if !q.is_empty() {
         v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     }
@@ -132,7 +148,8 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
     let w = 600.0f32.min(screen.width() - 40.0);
     let pos = pos2(screen.center().x - w / 2.0, screen.min.y + 36.0);
     let entries = wb.quick_entries();
-    let (up, down, enter, esc) = ctx.input(|i| (i.key_pressed(Key::ArrowUp), i.key_pressed(Key::ArrowDown), i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
+    let (up, down, enter, esc) =
+        ctx.input(|i| (i.key_pressed(Key::ArrowUp), i.key_pressed(Key::ArrowDown), i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
     let q = wb.quick.as_mut().unwrap();
     if !entries.is_empty() {
         if down {
@@ -146,63 +163,73 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
     let mut chosen: Option<Action> = None;
     let mut close = esc;
     egui::Area::new(egui::Id::new("quick-input")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
-        egui::Frame::NONE.fill(pal.quick_input_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(super::style::RADIUS_POPOVER).inner_margin(8).show(ui, |ui| {
-            ui.set_width(w - 12.0);
-            let q = wb.quick.as_mut().unwrap();
-            if let Some(t) = &q.title {
-                ui.label(egui::RichText::new(t).size(12.0).color(pal.desc));
-            }
-            let te = ui.add(egui::TextEdit::singleline(&mut q.text).desired_width(f32::INFINITY).hint_text("Search files by name (append : to go to line or @ to go to symbol)").id(egui::Id::new("quick-text")));
-            if q.focus {
-                te.request_focus();
-                q.focus = false;
-            }
-            if te.changed() {
-                q.selected = 0;
-            }
-            if enter {
-                chosen = entries.get(q.selected).map(|e| e.3.clone());
-            }
-            let sel = q.selected;
-            ui.add_space(4.0);
-            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                for (i, (label, detail, hl, action)) in entries.iter().enumerate().take(300) {
-                    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-                    if i == sel {
-                        ui.painter().rect_filled(r, 3.0, pal.list_active);
-                        if down || up {
-                            ui.scroll_to_rect(r, None);
-                        }
-                    } else if resp.hovered() {
-                        ui.painter().rect_filled(r, 3.0, pal.list_hover);
-                    }
-                    let mut job = egui::text::LayoutJob::default();
-                    for (k, c) in label.chars().enumerate() {
-                        let col = if hl.contains(&k) { pal.list_highlight } else { pal.fg };
-                        job.append(&c.to_string(), 0.0, egui::TextFormat { font_id: FontId::proportional(13.0), color: col, ..Default::default() });
-                    }
-                    let g = ui.fonts(|f| f.layout_job(job));
-                    let gw = g.size().x;
-                    ui.painter().galley(pos2(r.min.x + 8.0, r.center().y - g.size().y / 2.0), g, pal.fg);
-                    if !detail.is_empty() {
-                        let right_aligned = !label.is_empty() && detail.contains('+');
-                        if right_aligned {
-                            ui.painter().text(pos2(r.max.x - 8.0, r.center().y), Align2::RIGHT_CENTER, detail, FontId::proportional(12.0), pal.desc);
-                        } else {
-                            ui.painter().text(pos2(r.min.x + 16.0 + gw, r.center().y), Align2::LEFT_CENTER, detail, FontId::proportional(12.0), pal.desc);
-                        }
-                    }
-                    if resp.clicked() {
-                        chosen = Some(action.clone());
-                    }
+        egui::Frame::NONE
+            .fill(pal.quick_input_bg)
+            .stroke(Stroke::new(1.0_f32, pal.widget_border))
+            .corner_radius(super::style::RADIUS_POPOVER)
+            .inner_margin(8)
+            .show(ui, |ui| {
+                ui.set_width(w - 12.0);
+                let q = wb.quick.as_mut().unwrap();
+                if let Some(t) = &q.title {
+                    ui.label(egui::RichText::new(t).size(12.0).color(pal.desc));
                 }
-                if entries.is_empty() {
-                    ui.label(egui::RichText::new("No matching results").color(pal.desc));
+                let te = ui.add(
+                    egui::TextEdit::singleline(&mut q.text)
+                        .desired_width(f32::INFINITY)
+                        .hint_text("Search files by name (append : to go to line or @ to go to symbol)")
+                        .id(egui::Id::new("quick-text")),
+                );
+                if q.focus {
+                    te.request_focus();
+                    q.focus = false;
                 }
+                if te.changed() {
+                    q.selected = 0;
+                }
+                if enter {
+                    chosen = entries.get(q.selected).map(|e| e.3.clone());
+                }
+                let sel = q.selected;
+                ui.add_space(4.0);
+                egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                    for (i, (label, detail, hl, action)) in entries.iter().enumerate().take(300) {
+                        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
+                        if i == sel {
+                            ui.painter().rect_filled(r, 3.0, pal.list_active);
+                            if down || up {
+                                ui.scroll_to_rect(r, None);
+                            }
+                        } else if resp.hovered() {
+                            ui.painter().rect_filled(r, 3.0, pal.list_hover);
+                        }
+                        let mut job = egui::text::LayoutJob::default();
+                        for (k, c) in label.chars().enumerate() {
+                            let col = if hl.contains(&k) { pal.list_highlight } else { pal.fg };
+                            job.append(&c.to_string(), 0.0, egui::TextFormat { font_id: FontId::proportional(13.0), color: col, ..Default::default() });
+                        }
+                        let g = ui.fonts(|f| f.layout_job(job));
+                        let gw = g.size().x;
+                        ui.painter().galley(pos2(r.min.x + 8.0, r.center().y - g.size().y / 2.0), g, pal.fg);
+                        if !detail.is_empty() {
+                            let right_aligned = !label.is_empty() && detail.contains('+');
+                            if right_aligned {
+                                ui.painter().text(pos2(r.max.x - 8.0, r.center().y), Align2::RIGHT_CENTER, detail, FontId::proportional(12.0), pal.desc);
+                            } else {
+                                ui.painter().text(pos2(r.min.x + 16.0 + gw, r.center().y), Align2::LEFT_CENTER, detail, FontId::proportional(12.0), pal.desc);
+                            }
+                        }
+                        if resp.clicked() {
+                            chosen = Some(action.clone());
+                        }
+                    }
+                    if entries.is_empty() {
+                        ui.label(egui::RichText::new("No matching results").color(pal.desc));
+                    }
+                });
+                let _ = Rect::NOTHING;
             });
-            let _ = Rect::NOTHING;
-        });
     });
     if let Some(a) = chosen {
         wb.quick = None;

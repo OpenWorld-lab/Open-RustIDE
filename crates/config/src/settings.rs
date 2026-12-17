@@ -110,13 +110,7 @@ impl Settings {
                 }
             }
         }
-        self.workspace
-            .values
-            .get(key)
-            .or_else(|| self.user.values.get(key))
-            .or_else(|| self.defaults.get(key))
-            .cloned()
-            .unwrap_or(Value::Null)
+        self.workspace.values.get(key).or_else(|| self.user.values.get(key)).or_else(|| self.defaults.get(key)).cloned().unwrap_or(Value::Null)
     }
 
     pub fn get(&self, key: &str) -> Value {
@@ -149,11 +143,8 @@ impl Settings {
     /// Writes one key into the user settings file, keeping its other keys
     /// (comments are not preserved when the file is rewritten).
     pub fn set_user(&mut self, key: &str, value: Value) -> std::io::Result<()> {
-        let mut root = std::fs::read_to_string(&self.user_file)
-            .ok()
-            .and_then(|t| jsonc::parse(&t).ok())
-            .and_then(|v| v.as_object().cloned())
-            .unwrap_or_default();
+        let mut root =
+            std::fs::read_to_string(&self.user_file).ok().and_then(|t| jsonc::parse(&t).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default();
         if value.is_null() {
             root.remove(key);
         } else {
@@ -188,7 +179,13 @@ mod tests {
     use super::*;
     #[test]
     fn layers_and_overrides() {
-        let mut s = Settings { defaults: defaults::defaults_object(), user: Layer::default(), workspace: Layer::default(), user_file: PathBuf::new(), workspace_file: None };
+        let mut s = Settings {
+            defaults: defaults::defaults_object(),
+            user: Layer::default(),
+            workspace: Layer::default(),
+            user_file: PathBuf::new(),
+            workspace_file: None,
+        };
         s.user = flatten(&jsonc::parse(r#"{"editor": {"tabSize": 8}, "[rust]": {"editor.tabSize": 2}, "files.exclude": {"x": true}}"#).unwrap());
         assert_eq!(s.get("editor.tabSize"), 8);
         assert_eq!(s.get_for("editor.tabSize", Some("rust")), 2);

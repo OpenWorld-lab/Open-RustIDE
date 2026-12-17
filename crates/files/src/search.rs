@@ -89,22 +89,19 @@ pub fn list_files(root: &Path, exclude: &GlobSet, cap: usize) -> Vec<PathBuf> {
 }
 
 /// Searches; `on_file` is called per file with matches. Returns (files, matches, hit_limit).
-pub fn search(
-    root: &Path,
-    q: &SearchQuery,
-    exclude: &GlobSet,
-    cancel: Arc<AtomicBool>,
-    mut on_file: impl FnMut(FileMatches),
-) -> (usize, usize, bool) {
+pub fn search(root: &Path, q: &SearchQuery, exclude: &GlobSet, cancel: Arc<AtomicBool>, mut on_file: impl FnMut(FileMatches)) -> (usize, usize, bool) {
     let Some(re) = build(q) else { return (0, 0, false) };
     let include = comma_globs(&q.include);
     let has_include = !q.include.trim().is_empty();
     let user_ex = comma_globs(&q.exclude);
     let max = if q.max_results == 0 { 20_000 } else { q.max_results };
     let (mut files, mut total) = (0, 0);
-    let it = walkdir::WalkDir::new(root)
-        .into_iter()
-        .filter_entry(|e| e.depth() == 0 || { let r = rel_path(root, e.path()); !exclude.is_match(&r) && !user_ex.is_match(&r) });
+    let it = walkdir::WalkDir::new(root).into_iter().filter_entry(|e| {
+        e.depth() == 0 || {
+            let r = rel_path(root, e.path());
+            !exclude.is_match(&r) && !user_ex.is_match(&r)
+        }
+    });
     for e in it.filter_map(|e| e.ok()) {
         if cancel.load(Ordering::Relaxed) {
             break;

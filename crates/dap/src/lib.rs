@@ -242,7 +242,10 @@ impl DapClient {
                         self.request(&kind, cfg);
                     }
                     "threads" => {
-                        let t = b["threads"].as_array().map(|a| a.iter().map(|t| (t["id"].as_i64().unwrap_or(0), t["name"].as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
+                        let t = b["threads"]
+                            .as_array()
+                            .map(|a| a.iter().map(|t| (t["id"].as_i64().unwrap_or(0), t["name"].as_str().unwrap_or("").to_string())).collect())
+                            .unwrap_or_default();
                         out.push(DapEvent::Threads(t));
                     }
                     "stackTrace" => {
@@ -268,7 +271,11 @@ impl DapClient {
                     "scopes" => {
                         let scopes: Vec<Scope> = b["scopes"]
                             .as_array()
-                            .map(|a| a.iter().map(|s| Scope { name: s["name"].as_str().unwrap_or("").into(), reference: s["variablesReference"].as_i64().unwrap_or(0) }).collect())
+                            .map(|a| {
+                                a.iter()
+                                    .map(|s| Scope { name: s["name"].as_str().unwrap_or("").into(), reference: s["variablesReference"].as_i64().unwrap_or(0) })
+                                    .collect()
+                            })
                             .unwrap_or_default();
                         for s in &scopes {
                             if s.reference > 0 {
@@ -293,12 +300,19 @@ impl DapClient {
                             .unwrap_or_default();
                         out.push(DapEvent::Variables { reference: args["variablesReference"].as_i64().unwrap_or(0), variables });
                     }
-                    "evaluate" => out.push(DapEvent::Evaluate { expression: args["expression"].as_str().unwrap_or("").into(), result: b["result"].as_str().unwrap_or("").into() }),
+                    "evaluate" => out.push(DapEvent::Evaluate {
+                        expression: args["expression"].as_str().unwrap_or("").into(),
+                        result: b["result"].as_str().unwrap_or("").into(),
+                    }),
                     "setBreakpoints" => {
                         let path = PathBuf::from(args["source"]["path"].as_str().unwrap_or(""));
                         let lines = b["breakpoints"]
                             .as_array()
-                            .map(|a| a.iter().map(|bp| (bp["line"].as_u64().unwrap_or(1).saturating_sub(1) as usize, bp["verified"].as_bool().unwrap_or(false))).collect())
+                            .map(|a| {
+                                a.iter()
+                                    .map(|bp| (bp["line"].as_u64().unwrap_or(1).saturating_sub(1) as usize, bp["verified"].as_bool().unwrap_or(false)))
+                                    .collect()
+                            })
                             .unwrap_or_default();
                         out.push(DapEvent::BreakpointsVerified { path, lines });
                     }
@@ -309,7 +323,9 @@ impl DapClient {
                 // Reverse requests (runInTerminal, startDebugging) are declined.
                 let seq = self.seq;
                 self.seq += 1;
-                let _ = self.proc.send(&json!({"seq": seq, "type": "response", "request_seq": v["seq"], "success": false, "command": v["command"], "message": "not supported"}));
+                let _ = self.proc.send(
+                    &json!({"seq": seq, "type": "response", "request_seq": v["seq"], "success": false, "command": v["command"], "message": "not supported"}),
+                );
             }
             _ => {}
         }

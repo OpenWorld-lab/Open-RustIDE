@@ -67,7 +67,9 @@ impl DebugState {
 /// (VS Code asks a debugger extension for one; these follow the usual adapters).
 pub fn default_config(lang: &str, file: &Path, folder: &Path) -> Option<Value> {
     Some(match lang {
-        "python" => json!({"type": "debugpy", "request": "launch", "name": "Python: Current File", "program": file, "console": "internalConsole", "cwd": folder}),
+        "python" => {
+            json!({"type": "debugpy", "request": "launch", "name": "Python: Current File", "program": file, "console": "internalConsole", "cwd": folder})
+        }
         "javascript" | "typescript" => json!({"type": "node", "request": "launch", "name": "Node: Current File", "program": file, "cwd": folder}),
         "rust" | "c" | "cpp" => {
             let name = folder.file_name()?.to_string_lossy().into_owned();
@@ -132,9 +134,8 @@ impl Workbench {
         };
         let file = self.active_doc_id().and_then(|id| self.docs.get(&id)).and_then(|d| d.path.clone());
         let lang = self.active_doc_id().and_then(|id| self.docs.get(&id)).map(|d| d.language.clone()).unwrap_or_default();
-        let cfg = config
-            .or_else(|| self.debug.configs.get(self.debug.selected).cloned())
-            .or_else(|| file.as_ref().and_then(|f| default_config(&lang, f, &folder)));
+        let cfg =
+            config.or_else(|| self.debug.configs.get(self.debug.selected).cloned()).or_else(|| file.as_ref().and_then(|f| default_config(&lang, f, &folder)));
         let Some(cfg) = cfg else {
             self.notify(Severity::Info, "No launch configuration. Use 'create a launch.json file' in the Run and Debug view.");
             return;
@@ -142,7 +143,8 @@ impl Workbench {
         let cfg = rustide_dap::substitute(&cfg, &folder, file.as_deref());
         let ty = cfg["type"].as_str().unwrap_or("").to_string();
         let adapters = self.settings.get("debug.adapters");
-        let mut cmd: Vec<String> = adapters.get(&ty).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+        let mut cmd: Vec<String> =
+            adapters.get(&ty).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
         if ty == "lldb" && !cmd.is_empty() && rustide_rpc::which(&cmd[0]).is_none() {
             for alt in ["lldb-dap", "lldb-vscode", "codelldb"] {
                 if rustide_rpc::which(alt).is_some() {

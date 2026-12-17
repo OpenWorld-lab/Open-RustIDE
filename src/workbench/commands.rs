@@ -318,7 +318,8 @@ impl Workbench {
                 }
             }
             "workbench.action.closeAllEditors" | "workbench.action.closeEditorsInGroup" => {
-                let groups: Vec<usize> = if cmd == "workbench.action.closeAllEditors" { (0..self.groups.len()).rev().collect() } else { vec![self.active_group] };
+                let groups: Vec<usize> =
+                    if cmd == "workbench.action.closeAllEditors" { (0..self.groups.len()).rev().collect() } else { vec![self.active_group] };
                 for g in groups {
                     if g >= self.groups.len() {
                         continue;
@@ -334,7 +335,10 @@ impl Workbench {
                 }
             }
             "workbench.action.closeOtherEditors" => {
-                let (g, keep) = args.as_ref().map(|a| (a["group"].as_u64().unwrap_or(0) as usize, a["keep"].as_u64().unwrap_or(0) as usize)).unwrap_or((self.active_group, self.groups[self.active_group].active));
+                let (g, keep) = args
+                    .as_ref()
+                    .map(|a| (a["group"].as_u64().unwrap_or(0) as usize, a["keep"].as_u64().unwrap_or(0) as usize))
+                    .unwrap_or((self.active_group, self.groups[self.active_group].active));
                 for t in (0..self.groups[g].tabs.len()).rev() {
                     if t != keep {
                         self.close_tab(g, t, false);
@@ -442,7 +446,11 @@ impl Workbench {
                 self.open_path(&f, None, false);
             }
             "workbench.action.selectTheme" => {
-                let items = self.theme_labels().into_iter().map(|(l, _)| PickItem { label: l.clone(), detail: String::new(), action: Action::Run("rustide.setTheme".into(), Some(Value::String(l))) }).collect();
+                let items = self
+                    .theme_labels()
+                    .into_iter()
+                    .map(|(l, _)| PickItem { label: l.clone(), detail: String::new(), action: Action::Run("rustide.setTheme".into(), Some(Value::String(l))) })
+                    .collect();
                 self.open_picker("Select Color Theme", items);
             }
             "rustide.setTheme" => {
@@ -453,7 +461,14 @@ impl Workbench {
             }
             "workbench.action.openWelcome" => self.show_tab(Tab::Welcome, false),
             "workbench.action.editor.changeLanguageMode" => {
-                let items = LANGUAGES.iter().map(|l| PickItem { label: super::document::language_name(l), detail: format!("({l})"), action: Action::Run("rustide.setLanguage".into(), Some(Value::String(l.to_string()))) }).collect();
+                let items = LANGUAGES
+                    .iter()
+                    .map(|l| PickItem {
+                        label: super::document::language_name(l),
+                        detail: format!("({l})"),
+                        action: Action::Run("rustide.setLanguage".into(), Some(Value::String(l.to_string()))),
+                    })
+                    .collect();
                 self.open_picker("Select Language Mode", items);
             }
             "rustide.setLanguage" => {
@@ -496,7 +511,11 @@ impl Workbench {
                 self.find.focus_request = true;
                 if let Some(d) = self.active_doc() {
                     let s = d.ed.primary();
-                    let q = if !s.is_empty() && s.anchor.line == s.head.line { Some(d.ed.model.text_in(s.start(), s.end())) } else { d.ed.word_at_cursor().map(|w| w.2) };
+                    let q = if !s.is_empty() && s.anchor.line == s.head.line {
+                        Some(d.ed.model.text_in(s.start(), s.end()))
+                    } else {
+                        d.ed.word_at_cursor().map(|w| w.2)
+                    };
                     if let Some(q) = q {
                         self.find.opts.query = q;
                     }
@@ -545,7 +564,8 @@ impl Workbench {
             "editor.action.formatDocument" => self.lsp_request("format", None),
             "editor.action.rename" => {
                 if let Some(w) = self.active_doc().and_then(|d| d.ed.word_at_cursor()) {
-                    self.dialog = Some(super::Dialog::Input { title: format!("Rename '{}' to", w.2), value: w.2, action: "lspRename".into(), target: PathBuf::new() });
+                    self.dialog =
+                        Some(super::Dialog::Input { title: format!("Rename '{}' to", w.2), value: w.2, action: "lspRename".into(), target: PathBuf::new() });
                 }
             }
             "editor.action.marker.next" | "editor.action.marker.prev" => {
@@ -658,7 +678,12 @@ impl Workbench {
                 let target = self.explorer_selected.clone().map(|p| if p.is_dir() { p } else { p.parent().unwrap().to_path_buf() }).or(self.folder.clone());
                 if let Some(t) = target {
                     let file = cmd.ends_with("File");
-                    self.dialog = Some(super::Dialog::Input { title: if file { "New File".into() } else { "New Folder".into() }, value: String::new(), action: if file { "newFile".into() } else { "newFolder".into() }, target: t });
+                    self.dialog = Some(super::Dialog::Input {
+                        title: if file { "New File".into() } else { "New Folder".into() },
+                        value: String::new(),
+                        action: if file { "newFile".into() } else { "newFolder".into() },
+                        target: t,
+                    });
                 }
             }
             "workbench.action.quit" => {
@@ -724,7 +749,10 @@ impl Workbench {
             self.status("No tasks found. Add .vscode/tasks.json to configure tasks.");
             return;
         }
-        let items = list.into_iter().map(|(l, c, _)| PickItem { label: l, detail: c.clone(), action: Action::Run("rustide.runCommandLine".into(), Some(Value::String(c))) }).collect();
+        let items = list
+            .into_iter()
+            .map(|(l, c, _)| PickItem { label: l, detail: c.clone(), action: Action::Run("rustide.runCommandLine".into(), Some(Value::String(c))) })
+            .collect();
         self.open_picker(if build { "Select the build task to run" } else { "Select the task to run" }, items);
     }
 
@@ -786,7 +814,12 @@ impl Workbench {
                 Ok(a + &b)
             }),
             "git.checkout" => {
-                let mut items: Vec<PickItem> = self.scm.branches.iter().map(|b| PickItem { label: b.clone(), detail: String::new(), action: Action::Run("git.checkoutTo".into(), Some(Value::String(b.clone()))) }).collect();
+                let mut items: Vec<PickItem> = self
+                    .scm
+                    .branches
+                    .iter()
+                    .map(|b| PickItem { label: b.clone(), detail: String::new(), action: Action::Run("git.checkoutTo".into(), Some(Value::String(b.clone()))) })
+                    .collect();
                 items.insert(0, PickItem { label: "+ Create new branch...".into(), detail: String::new(), action: Action::Run("git.branch".into(), None) });
                 self.open_picker("Select a ref to checkout", items);
             }
@@ -795,7 +828,10 @@ impl Workbench {
                     self.scm.run_op("checkout", move |r| r.checkout(&b).map(|_| String::new()));
                 }
             }
-            "git.branch" => self.dialog = Some(super::Dialog::Input { title: "Branch name".into(), value: String::new(), action: "gitBranch".into(), target: PathBuf::new() }),
+            "git.branch" => {
+                self.dialog =
+                    Some(super::Dialog::Input { title: "Branch name".into(), value: String::new(), action: "gitBranch".into(), target: PathBuf::new() })
+            }
             "git.openChange" => {
                 if let (Some(p), Some(repo)) = (path, self.scm.repo()) {
                     let diff = repo.diff(&p, args.as_ref().map(|a| a["staged"] == true).unwrap_or(false));

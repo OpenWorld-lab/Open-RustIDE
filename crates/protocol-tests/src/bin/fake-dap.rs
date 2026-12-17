@@ -13,7 +13,9 @@ fn main() {
         if msg["type"] == "response" {
             // Answer to our reverse request: report what the client said.
             let s = next();
-            send(json!({"seq": s, "type": "event", "event": "output", "body": {"category": "console", "output": format!("runInTerminal success={}\n", msg["success"])}}));
+            send(
+                json!({"seq": s, "type": "event", "event": "output", "body": {"category": "console", "output": format!("runInTerminal success={}\n", msg["success"])}}),
+            );
             return true;
         }
         let command = msg["command"].as_str().unwrap_or("").to_string();
@@ -38,7 +40,13 @@ fn main() {
                 }
             }
             "setBreakpoints" => {
-                let bps: Vec<Value> = args["breakpoints"].as_array().cloned().unwrap_or_default().iter().map(|b| json!({"line": b["line"], "verified": b["line"] != 99})).collect();
+                let bps: Vec<Value> = args["breakpoints"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|b| json!({"line": b["line"], "verified": b["line"] != 99}))
+                    .collect();
                 respond(send, true, json!({"breakpoints": bps}));
             }
             "setExceptionBreakpoints" => respond(send, true, json!({})),
@@ -50,7 +58,9 @@ fn main() {
                 send(json!({"seq": s, "type": "request", "command": "runInTerminal", "arguments": {"args": ["echo"]}}));
             }
             "threads" => respond(send, true, json!({"threads": [{"id": 1, "name": "main"}]})),
-            "stackTrace" => respond(send, true, json!({"stackFrames": [{"id": 10, "name": "main", "source": {"path": "/src/main.rs"}, "line": 3, "column": 5}]})),
+            "stackTrace" => {
+                respond(send, true, json!({"stackFrames": [{"id": 10, "name": "main", "source": {"path": "/src/main.rs"}, "line": 3, "column": 5}]}))
+            }
             "scopes" => respond(send, true, json!({"scopes": [{"name": "Locals", "variablesReference": 100}]})),
             "variables" => respond(send, true, json!({"variables": [{"name": "x", "value": "42", "type": "i32", "variablesReference": 0}]})),
             "evaluate" => respond(send, true, json!({"result": format!("{} = 84", args["expression"].as_str().unwrap_or(""))})),

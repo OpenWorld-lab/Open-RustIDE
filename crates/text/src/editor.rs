@@ -133,11 +133,7 @@ impl EditorState {
         items.dedup_by(|b, a| b.0 < a.1 || (b.0 == a.0 && b.1 == a.1));
         let edits: Vec<Edit> = items.iter().map(|(s, e, t, _)| Edit { start: *s, end: *e, text: t.clone() }).collect();
         let starts = self.model.apply(edits, before, kind);
-        self.selections = items
-            .iter()
-            .zip(starts)
-            .map(|((_, _, _, caret), st)| Selection::caret(self.model.position_of(st + caret)))
-            .collect();
+        self.selections = items.iter().zip(starts).map(|((_, _, _, caret), st)| Selection::caret(self.model.position_of(st + caret))).collect();
         self.model.set_selections_after(&self.selections);
     }
 

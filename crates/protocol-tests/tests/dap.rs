@@ -48,7 +48,8 @@ fn full_session() {
     assert_eq!(c.state, State::Stopped);
     assert_eq!(c.stopped_thread, Some(1));
     assert!(ev.iter().any(|e| matches!(e, DapEvent::Initialized)));
-    let verified = ev.iter().find_map(|e| if let DapEvent::BreakpointsVerified { path, lines } = e { Some((path.clone(), lines.clone())) } else { None }).unwrap();
+    let verified =
+        ev.iter().find_map(|e| if let DapEvent::BreakpointsVerified { path, lines } = e { Some((path.clone(), lines.clone())) } else { None }).unwrap();
     assert_eq!(verified, (src.clone(), vec![(2, true), (98, false)]));
     assert!(ev.iter().any(|e| matches!(e, DapEvent::Output { category, text } if category == "stdout" && text == "started\n")));
     assert!(ev.iter().any(|e| matches!(e, DapEvent::Stopped { thread_id: 1, reason, .. } if reason == "breakpoint")));

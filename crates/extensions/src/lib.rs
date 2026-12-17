@@ -79,7 +79,14 @@ pub fn read_manifest(dir: &Path, builtin: bool) -> Option<Extension> {
             a.iter()
                 .filter_map(|t| {
                     Some(ThemeContribution {
-                        label: { let l = nls(&t["label"], &nls_v); if l.is_empty() { t["id"].as_str()?.to_string() } else { l } },
+                        label: {
+                            let l = nls(&t["label"], &nls_v);
+                            if l.is_empty() {
+                                t["id"].as_str()?.to_string()
+                            } else {
+                                l
+                            }
+                        },
                         ui_theme: t["uiTheme"].as_str().unwrap_or("vs-dark").to_string(),
                         path: dir.join(t["path"].as_str()?),
                     })
@@ -95,7 +102,14 @@ pub fn read_manifest(dir: &Path, builtin: bool) -> Option<Extension> {
                     let id = l["id"].as_str()?.to_string();
                     let strs = |k: &str| l[k].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
                     let (line_comment, block_comment) = l["configuration"].as_str().map(|p| read_language_configuration(&dir.join(p))).unwrap_or((None, None));
-                    Some(LanguageContribution { id, extensions: strs("extensions"), filenames: strs("filenames"), aliases: strs("aliases"), line_comment, block_comment })
+                    Some(LanguageContribution {
+                        id,
+                        extensions: strs("extensions"),
+                        filenames: strs("filenames"),
+                        aliases: strs("aliases"),
+                        line_comment,
+                        block_comment,
+                    })
                 })
                 .collect()
         })
@@ -111,7 +125,14 @@ pub fn read_manifest(dir: &Path, builtin: bool) -> Option<Extension> {
     };
     Some(Extension {
         id: format!("{publisher}.{name}"),
-        display_name: { let d = nls(&v["displayName"], &nls_v); if d.is_empty() { name.clone() } else { d } },
+        display_name: {
+            let d = nls(&v["displayName"], &nls_v);
+            if d.is_empty() {
+                name.clone()
+            } else {
+                d
+            }
+        },
         description: nls(&v["description"], &nls_v),
         version: v["version"].as_str().unwrap_or("").to_string(),
         name,

@@ -26,10 +26,13 @@ fn main() {
                 "diagnostics": [{"range": range(1, 0, 1, 1), "message": format!("version {}", msg["params"]["textDocument"]["version"]), "code": "E1"}]
             }})),
             "textDocument/hover" => reply(send, json!({"contents": {"kind": "markdown", "value": "**fn** main()"}})),
-            "textDocument/completion" => reply(send, json!({"isIncomplete": false, "items": [
-                {"label": "println!", "kind": 3, "detail": "macro", "textEdit": {"range": range(2, 4, 2, 7), "newText": "println!()"}},
-                {"label": "print", "insertText": "print", "sortText": "b"}
-            ]})),
+            "textDocument/completion" => reply(
+                send,
+                json!({"isIncomplete": false, "items": [
+                    {"label": "println!", "kind": 3, "detail": "macro", "textEdit": {"range": range(2, 4, 2, 7), "newText": "println!()"}},
+                    {"label": "print", "insertText": "print", "sortText": "b"}
+                ]}),
+            ),
             "textDocument/definition" => reply(send, json!([{"targetUri": uri, "targetRange": range(5, 0, 9, 1), "targetSelectionRange": range(5, 3, 5, 7)}])),
             "textDocument/references" => reply(send, json!([{"uri": uri, "range": range(1, 0, 1, 4)}, {"uri": uri, "range": range(7, 2, 7, 6)}])),
             "textDocument/formatting" => reply(send, json!([{"range": range(0, 0, 0, 2), "newText": format!("{}", msg["params"]["options"]["tabSize"])}])),
@@ -38,14 +41,19 @@ fn main() {
                 changes.insert(uri.as_str().unwrap_or("").to_string(), json!([{"range": range(0, 0, 0, 3), "newText": msg["params"]["newName"]}]));
                 reply(send, json!({"changes": changes}));
             }
-            "textDocument/documentSymbol" => reply(send, json!([
-                {"name": "main", "kind": 12, "range": range(0, 0, 4, 1), "selectionRange": range(0, 3, 0, 7), "children": [
-                    {"name": "x", "kind": 13, "range": range(1, 4, 1, 9), "selectionRange": range(1, 8, 1, 9)}
-                ]}
-            ])),
+            "textDocument/documentSymbol" => reply(
+                send,
+                json!([
+                    {"name": "main", "kind": 12, "range": range(0, 0, 4, 1), "selectionRange": range(0, 3, 0, 7), "children": [
+                        {"name": "x", "kind": 13, "range": range(1, 4, 1, 9), "selectionRange": range(1, 8, 1, 9)}
+                    ]}
+                ]),
+            ),
             "shutdown" => reply(send, Value::Null),
             "exit" => return false,
-            "" if msg["id"] == "cfg-1" => send(json!({"jsonrpc": "2.0", "method": "window/logMessage", "params": {"type": 3, "message": format!("configuration answered: {}", msg["result"])}})),
+            "" if msg["id"] == "cfg-1" => send(
+                json!({"jsonrpc": "2.0", "method": "window/logMessage", "params": {"type": 3, "message": format!("configuration answered: {}", msg["result"])}}),
+            ),
             _ => {}
         }
         true

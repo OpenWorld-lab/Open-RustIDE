@@ -36,7 +36,11 @@ fn main() -> eframe::Result<()> {
         }
     }
     let shot = screenshot.is_some();
-    let mut viewport = egui::ViewportBuilder::default().with_title("Open RustIDE").with_inner_size([1400.0, 860.0]).with_min_inner_size([640.0, 400.0]).with_icon(egui::IconData { rgba: brand::icon_rgba(64), width: 64, height: 64 });
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("Open RustIDE")
+        .with_inner_size([1400.0, 860.0])
+        .with_min_inner_size([640.0, 400.0])
+        .with_icon(egui::IconData { rgba: brand::icon_rgba(64), width: 64, height: 64 });
     if shot {
         viewport = viewport.with_active(false);
         #[cfg(windows)]
@@ -53,9 +57,5 @@ fn main() -> eframe::Result<()> {
             b.with_activate_ignoring_other_apps(false);
         }));
     }
-    eframe::run_native(
-        "Open RustIDE",
-        options,
-        Box::new(move |cc| Ok(Box::new(workbench::Workbench::new(&cc.egui_ctx, folder, files, screenshot)))),
-    )
+    eframe::run_native("Open RustIDE", options, Box::new(move |cc| Ok(Box::new(workbench::Workbench::new(&cc.egui_ctx, folder, files, screenshot)))))
 }

@@ -63,7 +63,11 @@ pub fn settings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
                     }
                 }
                 Value::String(s) if !def.options.is_empty() || def.key == "workbench.colorTheme" => {
-                    let opts: Vec<String> = if def.key == "workbench.colorTheme" { wb.theme_labels().into_iter().map(|t| t.0).collect() } else { def.options.iter().map(|s| s.to_string()).collect() };
+                    let opts: Vec<String> = if def.key == "workbench.colorTheme" {
+                        wb.theme_labels().into_iter().map(|t| t.0).collect()
+                    } else {
+                        def.options.iter().map(|s| s.to_string()).collect()
+                    };
                     egui::ComboBox::from_id_salt(def.key).selected_text(s).width(260.0).show_ui(ui, |ui| {
                         for o in opts {
                             if ui.selectable_label(*s == o, &o).clicked() {
@@ -113,7 +117,9 @@ pub fn keybindings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     let mut open_json = false;
     page(ui, rect, pal.editor_bg, |ui| {
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut wb.keybindings_query).hint_text("Type to search in keybindings").desired_width(ui.available_width() - 220.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut wb.keybindings_query).hint_text("Type to search in keybindings").desired_width(ui.available_width() - 220.0),
+            );
             if ui.button("Open Keyboard Shortcuts (JSON)").clicked() {
                 open_json = true;
             }
@@ -152,7 +158,12 @@ pub fn welcome(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
         ui.label(RichText::new("Editing evolved, natively").size(18.0).color(pal.desc));
         ui.add_space(24.0);
         ui.label(RichText::new("Start").size(17.0).color(pal.fg));
-        for (label, cmd) in [("New File...", "workbench.action.files.newUntitledFile"), ("Open File...", "workbench.action.files.openFile"), ("Open Folder...", "workbench.action.files.openFolder"), ("Show All Commands", "workbench.action.showCommands")] {
+        for (label, cmd) in [
+            ("New File...", "workbench.action.files.newUntitledFile"),
+            ("Open File...", "workbench.action.files.openFile"),
+            ("Open Folder...", "workbench.action.files.openFolder"),
+            ("Show All Commands", "workbench.action.showCommands"),
+        ] {
             if ui.link(RichText::new(label).size(14.0)).clicked() {
                 wb.actions.push(Action::Run(cmd.into(), None));
             }
@@ -238,7 +249,12 @@ pub fn empty_group(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     ui.painter().rect_filled(rect, 0.0, pal.editor_bg);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), vec2(300.0, 160.0))));
     child.vertical_centered(|ui| {
-        for (l, cmd) in [("Show All Commands", "workbench.action.showCommands"), ("Go to File", "workbench.action.quickOpen"), ("Find in Files", "workbench.view.search"), ("Toggle Terminal", "workbench.action.terminal.toggleTerminal")] {
+        for (l, cmd) in [
+            ("Show All Commands", "workbench.action.showCommands"),
+            ("Go to File", "workbench.action.quickOpen"),
+            ("Find in Files", "workbench.view.search"),
+            ("Toggle Terminal", "workbench.action.terminal.toggleTerminal"),
+        ] {
             let k = wb.keybindings.label_for(cmd).unwrap_or_default();
             ui.label(RichText::new(format!("{l}    {k}")).color(pal.desc));
         }

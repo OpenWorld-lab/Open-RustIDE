@@ -6,8 +6,8 @@
 pub mod defaults;
 pub mod jsonc;
 pub mod keybindings;
-pub mod settings;
 pub mod paths;
+pub mod settings;
 
 pub use keybindings::{KeyCombo, Keybindings};
 pub use settings::Settings;

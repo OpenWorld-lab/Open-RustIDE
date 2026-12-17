@@ -62,7 +62,13 @@ impl LspManager {
     pub fn status_for(&self, lang: &str) -> Option<String> {
         let k = server_key(lang);
         if let Some(c) = self.clients.get(k) {
-            return Some(if !c.alive { format!("{} (stopped)", c.server_name) } else if self.ready.contains(k) { c.server_name.clone() } else { format!("{} (starting)", c.server_name) });
+            return Some(if !c.alive {
+                format!("{} (stopped)", c.server_name)
+            } else if self.ready.contains(k) {
+                c.server_name.clone()
+            } else {
+                format!("{} (starting)", c.server_name)
+            });
         }
         None
     }
@@ -85,7 +91,10 @@ impl Workbench {
         };
         if cmd.is_empty() || rustide_rpc::which(&cmd[0]).is_none() && !Path::new(&cmd[0]).exists() {
             self.lsp.failed.insert(key.clone());
-            self.log("Language Servers", &format!("No language server for '{key}': '{}' was not found on PATH (set \"lsp.servers\").", cmd.first().cloned().unwrap_or_default()));
+            self.log(
+                "Language Servers",
+                &format!("No language server for '{key}': '{}' was not found on PATH (set \"lsp.servers\").", cmd.first().cloned().unwrap_or_default()),
+            );
             return false;
         }
         match LspClient::start(&key, &cmd, &root) {
@@ -190,7 +199,12 @@ impl Workbench {
                     let items = locs
                         .iter()
                         .map(|l| {
-                            let rel = self.folder.as_ref().and_then(|f| l.path.strip_prefix(f).ok()).map(|p| p.to_string_lossy().into_owned()).unwrap_or(l.path.to_string_lossy().into_owned());
+                            let rel = self
+                                .folder
+                                .as_ref()
+                                .and_then(|f| l.path.strip_prefix(f).ok())
+                                .map(|p| p.to_string_lossy().into_owned())
+                                .unwrap_or(l.path.to_string_lossy().into_owned());
                             super::quick_input::PickItem {
                                 label: format!("{}:{}", rel, l.range.start.0 + 1),
                                 detail: String::new(),
@@ -259,7 +273,8 @@ impl Workbench {
             let line = d.ed.model.line(l);
             d.ed.model.offset_of(Position::new(l, rustide_rpc::utf16_to_char(&line, c16)))
         };
-        let ranges: Vec<(usize, usize, String)> = edits.iter().map(|e| (conv(d, e.range.start), conv(d, e.range.end), e.new_text.replace("\r\n", "\n"))).collect();
+        let ranges: Vec<(usize, usize, String)> =
+            edits.iter().map(|e| (conv(d, e.range.start), conv(d, e.range.end), e.new_text.replace("\r\n", "\n"))).collect();
         if !ranges.is_empty() {
             d.ed.replace_ranges(ranges);
             d.changed_from(0);
@@ -318,7 +333,15 @@ impl Workbench {
         let items: Vec<rustide_lsp::CompletionItem> = words
             .into_iter()
             .filter(|w| *w != prefix)
-            .map(|w| rustide_lsp::CompletionItem { label: w.clone(), kind: 1, detail: String::new(), insert_text: w.clone(), range: None, sort_text: w.clone(), filter_text: w })
+            .map(|w| rustide_lsp::CompletionItem {
+                label: w.clone(),
+                kind: 1,
+                detail: String::new(),
+                insert_text: w.clone(),
+                range: None,
+                sort_text: w.clone(),
+                filter_text: w,
+            })
             .collect();
         if prefix.is_empty() || items.is_empty() {
             self.completion = None;

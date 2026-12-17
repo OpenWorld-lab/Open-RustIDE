@@ -341,7 +341,9 @@ impl LspClient {
                         .unwrap_or_default();
                     out.push(LspEvent::Diagnostics { path, diagnostics });
                 }
-                "window/logMessage" | "window/showMessage" => out.push(LspEvent::Log(format!("[{}] {}", self.server_name, v["params"]["message"].as_str().unwrap_or("")))),
+                "window/logMessage" | "window/showMessage" => {
+                    out.push(LspEvent::Log(format!("[{}] {}", self.server_name, v["params"]["message"].as_str().unwrap_or(""))))
+                }
                 "$/progress" => {
                     let val = &v["params"]["value"];
                     let t = [val["title"].as_str(), val["message"].as_str()].into_iter().flatten().collect::<Vec<_>>().join(" ");
@@ -430,7 +432,12 @@ impl LspClient {
                         fn walk(a: &Value, d: usize, out: &mut Vec<Symbol>) {
                             for s in a.as_array().into_iter().flatten() {
                                 let r = if s.get("selectionRange").is_some() { &s["selectionRange"] } else { &s["location"]["range"] };
-                                out.push(Symbol { name: s["name"].as_str().unwrap_or("").into(), kind: s["kind"].as_u64().unwrap_or(0), range: range(r), depth: d });
+                                out.push(Symbol {
+                                    name: s["name"].as_str().unwrap_or("").into(),
+                                    kind: s["kind"].as_u64().unwrap_or(0),
+                                    range: range(r),
+                                    depth: d,
+                                });
                                 walk(&s["children"], d + 1, out);
                             }
                         }
