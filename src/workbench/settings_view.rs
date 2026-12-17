@@ -1,8 +1,10 @@
 //! Editors that are not text: Settings UI, Keyboard Shortcuts, Welcome, extension details.
 
+use super::icons::Icon;
 use super::sidebar::primary_button;
+use super::style;
 use super::{Action, Workbench};
-use eframe::egui::{self, vec2, Rect, RichText};
+use eframe::egui::{self, pos2, vec2, FontId, Rect, RichText, Sense};
 use serde_json::Value;
 
 fn page(ui: &mut egui::Ui, rect: Rect, bg: egui::Color32, f: impl FnOnce(&mut egui::Ui)) {
@@ -152,47 +154,114 @@ pub fn keybindings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
 
 pub fn welcome(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     let pal = wb.pal.clone();
-    page(ui, rect, pal.editor_bg, |ui| {
-        ui.add_space(40.0);
-        ui.label(RichText::new("Open RustIDE").size(34.0).color(pal.fg));
-        ui.label(RichText::new("Código nativo, rápido e seu").size(18.0).color(pal.desc));
-        ui.add_space(24.0);
-        ui.label(RichText::new("Começar").size(17.0).color(pal.fg));
-        for (label, cmd) in [
-            ("Novo arquivo...", "workbench.action.files.newUntitledFile"),
-            ("Abrir arquivo...", "workbench.action.files.openFile"),
-            ("Abrir pasta...", "workbench.action.files.openFolder"),
-            ("Mostrar todos os comandos", "workbench.action.showCommands"),
-        ] {
-            if ui.link(RichText::new(label).size(14.0)).clicked() {
-                wb.actions.push(Action::Run(cmd.into(), None));
+    ui.painter().rect_filled(rect, 0.0, pal.editor_bg);
+    // One centred column, at most 720 px wide; at narrow widths it simply takes the space.
+    let w = (rect.width() - 64.0).clamp(280.0, 720.0);
+    let inner = Rect::from_min_size(pos2(rect.center().x - w / 2.0, rect.min.y), vec2(w, rect.height()));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+    child.set_clip_rect(rect);
+    egui::ScrollArea::vertical().auto_shrink([false, false]).id_salt("welcome").show(&mut child, |ui| {
+        ui.add_space((rect.height() * 0.09).clamp(24.0, 88.0));
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
+            super::chrome::paint_mark(ui.painter(), r);
+            ui.add_space(12.0);
+            ui.vertical(|ui| {
+                ui.add_space(2.0);
+                ui.label(RichText::new("Open RustIDE").font(style::semibold(30.0)).color(pal.fg));
+                ui.label(RichText::new("Editor de código nativo, feito em Rust.").size(15.0).color(pal.desc));
+            });
+        });
+        ui.add_space(32.0);
+        let two = w >= 640.0;
+        let col = if two { (w - 32.0) / 2.0 } else { w };
+        let kb = &wb.keybindings;
+        let mut acts: Vec<Action> = Vec::new();
+        let start = |ui: &mut egui::Ui, acts: &mut Vec<Action>| {
+            section_title(ui, &pal, "Começar");
+            for (icon, label, cmd) in [
+                (Icon::NewFile, "Novo arquivo", "workbench.action.files.newUntitledFile"),
+                (Icon::Files, "Abrir arquivo", "workbench.action.files.openFile"),
+                (Icon::NewFolder, "Abrir pasta", "workbench.action.files.openFolder"),
+                (Icon::Search, "Mostrar todos os comandos", "workbench.action.showCommands"),
+            ] {
+                let key = kb.label_for(cmd).unwrap_or_default();
+                if action_row(ui, &pal, icon, label, &key) {
+                    acts.push(Action::Run(cmd.into(), None));
+                }
             }
-        }
-        ui.add_space(20.0);
-        ui.label(RichText::new("Recentes").size(17.0).color(pal.fg));
+            ui.add_space(20.0);
+            section_title(ui, &pal, "Personalizar");
+            for (icon, label, cmd) in [
+                (Icon::Split, "Tema de cor", "workbench.action.selectTheme"),
+                (Icon::Gear, "Configurações", "workbench.action.openSettings"),
+                (Icon::Remote, "Atalhos de teclado", "workbench.action.openGlobalKeybindings"),
+            ] {
+                let key = kb.label_for(cmd).unwrap_or_default();
+                if action_row(ui, &pal, icon, label, &key) {
+                    acts.push(Action::Run(cmd.into(), None));
+                }
+            }
+        };
         let recent = recent_folders();
-        if recent.is_empty() {
-            ui.label(RichText::new("Nenhuma pasta recente.").color(pal.desc));
-        }
-        for f in recent {
-            if ui.link(f.to_string_lossy()).clicked() {
-                wb.actions.push(Action::Open { path: f.clone(), pos: None, preview: false });
+        let recents = |ui: &mut egui::Ui, acts: &mut Vec<Action>| {
+            section_title(ui, &pal, "Recentes");
+            if recent.is_empty() {
+                ui.label(RichText::new("Nenhuma pasta recente. As pastas que você abrir aparecem aqui.").color(pal.desc));
             }
+            for f in &recent {
+                let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| f.to_string_lossy().into_owned());
+                let parent = f.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                if action_row(ui, &pal, Icon::Files, &name, &parent) {
+                    acts.push(Action::Open { path: f.clone(), pos: None, preview: false });
+                }
+            }
+        };
+        if two {
+            ui.horizontal_top(|ui| {
+                ui.allocate_ui(vec2(col, 0.0), |ui| ui.vertical(|ui| start(ui, &mut acts)));
+                ui.add_space(32.0);
+                ui.allocate_ui(vec2(col, 0.0), |ui| ui.vertical(|ui| recents(ui, &mut acts)));
+            });
+        } else {
+            start(ui, &mut acts);
+            ui.add_space(20.0);
+            recents(ui, &mut acts);
         }
-        ui.add_space(20.0);
-        ui.label(RichText::new("Personalizar").size(17.0).color(pal.fg));
-        if ui.link("Tema de cor").clicked() {
-            wb.actions.push(Action::Run("workbench.action.selectTheme".into(), None));
-        }
-        if ui.link("Configurações").clicked() {
-            wb.actions.push(Action::Run("workbench.action.openSettings".into(), None));
-        }
-        if ui.link("Atalhos de teclado").clicked() {
-            wb.actions.push(Action::Run("workbench.action.openGlobalKeybindings".into(), None));
-        }
+        wb.actions.extend(acts);
     });
 }
 
+fn section_title(ui: &mut egui::Ui, pal: &style::Palette, text: &str) {
+    ui.label(RichText::new(text).font(style::semibold(13.0)).color(pal.desc));
+    ui.add_space(6.0);
+}
+
+/// A full-width row with an icon, a label and a dimmed hint on the right (shortcut or path).
+fn action_row(ui: &mut egui::Ui, pal: &style::Palette, icon: Icon, label: &str, hint: &str) -> bool {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if resp.hovered() {
+        ui.painter().rect_filled(r, style::RADIUS_BUTTON as f32, pal.list_hover);
+    }
+    let fg = if resp.hovered() { pal.fg } else { pal.sidebar_fg };
+    super::icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 18.0, r.center().y), vec2(16.0, 16.0)), icon, pal.focus);
+    // The hint (shortcut or path) is laid out first so the label only gives up the room it needs.
+    let hint_g = (!hint.is_empty()).then(|| {
+        let mut job = egui::text::LayoutJob::single_section(hint.to_string(), egui::TextFormat::simple(FontId::proportional(12.5), pal.desc));
+        job.wrap = egui::text::TextWrapping::truncate_at_width((r.width() * 0.5).min(260.0));
+        ui.painter().layout_job(job)
+    });
+    let hint_w = hint_g.as_ref().map(|g| g.size().x + 16.0).unwrap_or(0.0);
+    let mut job = egui::text::LayoutJob::single_section(label.to_string(), egui::TextFormat::simple(FontId::proportional(14.0), fg));
+    job.wrap = egui::text::TextWrapping::truncate_at_width((r.width() - 46.0 - hint_w).max(40.0));
+    let g = ui.painter().layout_job(job);
+    ui.painter().galley(pos2(r.min.x + 36.0, r.center().y - g.size().y / 2.0), g, fg);
+    if let Some(g) = hint_g {
+        ui.painter().galley(pos2(r.max.x - 10.0 - g.size().x, r.center().y - g.size().y / 2.0), g, pal.desc);
+    }
+    resp.clicked()
+}
 fn recent_folders() -> Vec<std::path::PathBuf> {
     let Ok(t) = std::fs::read_to_string(rustide_config::paths::state_file()) else { return Vec::new() };
     let v: Value = serde_json::from_str(&t).unwrap_or(Value::Null);

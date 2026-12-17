@@ -1,7 +1,7 @@
 //! Open RustIDE: an independent, native code editor written in Rust, part of the Open World family
 //! (see docs/DECISOES.md and docs/ROADMAP.md).
 //!
-//! Usage: `open-rustide [folder] [files...] [--screenshot out.png] [--export-icon dir]`
+//! Usage: `open-rustide [folder] [files...] [--screenshot out.png [--size WxH] [--scene name]] [--export-icon dir]`
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -14,6 +14,8 @@ use std::path::PathBuf;
 fn main() -> eframe::Result<()> {
     let mut args = std::env::args().skip(1);
     let mut screenshot: Option<PathBuf> = None;
+    let mut size = [1400.0_f32, 860.0];
+    let mut scene = String::from("editor");
     let mut folder: Option<PathBuf> = None;
     let mut files: Vec<PathBuf> = Vec::new();
     while let Some(a) = args.next() {
@@ -26,6 +28,17 @@ fn main() -> eframe::Result<()> {
             return Ok(());
         } else if a == "--screenshot" {
             screenshot = args.next().map(PathBuf::from);
+        } else if a == "--size" {
+            let v = args.next().unwrap_or_default();
+            match v.split_once('x').and_then(|(w, h)| Some([w.parse().ok()?, h.parse().ok()?])) {
+                Some(s) => size = s,
+                None => {
+                    eprintln!("Tamanho inválido: {v} (use LARGURAxALTURA, por exemplo 1360x860)");
+                    std::process::exit(2);
+                }
+            }
+        } else if a == "--scene" {
+            scene = args.next().unwrap_or(scene);
         } else if !a.starts_with("--") {
             let p = PathBuf::from(&a);
             if p.is_dir() && folder.is_none() {
@@ -38,11 +51,12 @@ fn main() -> eframe::Result<()> {
     let shot = screenshot.is_some();
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Open RustIDE")
-        .with_inner_size([1400.0, 860.0])
+        .with_inner_size(size)
         .with_min_inner_size([640.0, 400.0])
         .with_icon(egui::IconData { rgba: brand::icon_rgba(64), width: 64, height: 64 });
     if shot {
-        viewport = viewport.with_active(false);
+        // Drawn off screen so checks never cover what the person is doing.
+        viewport = viewport.with_active(false).with_position([-20000.0, -20000.0]);
         #[cfg(windows)]
         {
             viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
@@ -57,5 +71,9 @@ fn main() -> eframe::Result<()> {
             b.with_activate_ignoring_other_apps(false);
         }));
     }
-    eframe::run_native("Open RustIDE", options, Box::new(move |cc| Ok(Box::new(workbench::Workbench::new(&cc.egui_ctx, folder, files, screenshot)))))
+    eframe::run_native(
+        "Open RustIDE",
+        options,
+        Box::new(move |cc| Ok(Box::new(workbench::Workbench::new(&cc.egui_ctx, folder, files, screenshot.map(|p| (p, scene)))))),
+    )
 }

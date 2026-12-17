@@ -173,6 +173,8 @@ pub struct Workbench {
     pub editor_focus_request: bool,
     last_autosave_check: Instant,
     pub pending_settings_apply: bool,
+    /// Theme forced by a `--scene`, so screenshots of it survive the first settings pass.
+    scene_theme: Option<String>,
     pub cursor_screen: Option<egui::Pos2>,
     pub symbols_doc: Option<u64>,
     pub symbols_picker_pending: bool,
@@ -184,7 +186,11 @@ pub struct Workbench {
 }
 
 impl Workbench {
-    pub fn new(ctx: &Context, folder: Option<PathBuf>, files: Vec<PathBuf>, screenshot: Option<PathBuf>) -> Workbench {
+    pub fn new(ctx: &Context, folder: Option<PathBuf>, files: Vec<PathBuf>, shot: Option<(PathBuf, String)>) -> Workbench {
+        let (screenshot, scene) = match shot {
+            Some((p, s)) => (Some(p), s),
+            None => (None, String::new()),
+        };
         let settings = Settings::load(folder.as_deref());
         let keybindings = Keybindings::load(&paths::user_keybindings_file());
         let extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
@@ -249,6 +255,7 @@ impl Workbench {
             editor_focus_request: false,
             last_autosave_check: Instant::now(),
             pending_settings_apply: false,
+            scene_theme: None,
             cursor_screen: None,
             symbols_doc: None,
             symbols_picker_pending: false,
@@ -274,7 +281,7 @@ impl Workbench {
             wb.open_path(&f, None, false);
         }
         if wb.screenshot.is_some() {
-            wb.prepare_screenshot_scene();
+            wb.prepare_screenshot_scene(&scene);
         }
         if !restored && wb.groups[0].tabs.is_empty() {
             wb.groups[0].tabs.push(Tab::Welcome);
@@ -282,8 +289,13 @@ impl Workbench {
         wb
     }
 
-    /// The scene the `--screenshot` check captures: Open RustIDE's own source open.
-    fn prepare_screenshot_scene(&mut self) {
+    /// The scene the `--screenshot` check captures. Every scene shows Open RustIDE's own
+    /// source, so prints never carry anyone's files: `editor` (default), `boas-vindas`,
+    /// `busca`, `git`, `paleta`, `configuracoes` and `claro` (the editor in the light theme).
+    fn prepare_screenshot_scene(&mut self, scene: &str) {
+        if scene == "boas-vindas" {
+            return;
+        }
         let here = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         if self.folder.is_none() && here.join("src").exists() {
             self.open_folder(here.clone());
@@ -297,6 +309,17 @@ impl Workbench {
         self.panel_visible = true;
         self.panel_view = PanelView::Problems;
         self.panel_height = 190.0;
+        match scene {
+            "busca" => {
+                self.view = View::Search;
+                self.search.query.pattern = "Workbench".into();
+            }
+            "git" => self.view = View::Scm,
+            "paleta" => self.open_quick(">"),
+            "configuracoes" => self.show_tab(Tab::Settings, false),
+            "claro" => self.scene_theme = Some("Open World Claro".into()),
+            _ => {}
+        }
     }
 
     // ----- logging & notifications ---------------------------------------------------------
@@ -325,7 +348,7 @@ impl Workbench {
     // ----- settings & theme ----------------------------------------------------------------
 
     pub fn apply_settings(&mut self, ctx: &Context) {
-        let theme_name = self.settings.string("workbench.colorTheme");
+        let theme_name = self.scene_theme.clone().unwrap_or_else(|| self.settings.string("workbench.colorTheme"));
         self.set_theme(&theme_name);
         self.font_size = self.settings.f32("editor.fontSize", 14.0).clamp(6.0, 100.0);
         self.line_height = self.settings.line_height(self.font_size);
@@ -437,9 +460,9 @@ impl Workbench {
         let family = self.settings.string("editor.fontFamily");
         let mut dirs: Vec<PathBuf> = Vec::new();
         if cfg!(windows) {
-            dirs.push(PathBuf::from(std::env::var("WINDIR").unwrap_or("C:\\Windows".into())).join("Fontes"));
+            dirs.push(PathBuf::from(std::env::var("WINDIR").unwrap_or("C:\\Windows".into())).join("Fonts"));
             if let Some(l) = std::env::var_os("LOCALAPPDATA") {
-                dirs.push(PathBuf::from(l).join("Microsoft").join("Windows").join("Fontes"));
+                dirs.push(PathBuf::from(l).join("Microsoft").join("Windows").join("Fonts"));
             }
         } else if cfg!(target_os = "macos") {
             dirs.push("/System/Library/Fonts".into());
@@ -493,6 +516,24 @@ impl Workbench {
                 }
             }
         }
+        // Semibold (600) for titles, per the Open-Build type rules, and a symbol font so
+        // marks like ✓ ↑ ↓ never fall back to a missing-glyph box.
+        let extra: &[(&str, &str)] = if cfg!(windows) { &[("semibold", "seguisb.ttf"), ("symbols", "seguisym.ttf")] } else { &[] };
+        for (name, file) in extra {
+            let Some(b) = dirs.iter().find_map(|d| std::fs::read(d.join(file)).ok()) else { continue };
+            defs.font_data.insert((*name).into(), std::sync::Arc::new(egui::FontData::from_owned(b)));
+            if *name == "symbols" {
+                for fam in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+                    defs.families.get_mut(&fam).unwrap().push("symbols".into());
+                }
+            }
+        }
+        let mut semibold = vec![];
+        if defs.font_data.contains_key("semibold") {
+            semibold.push("semibold".to_string());
+        }
+        semibold.extend(defs.families[&egui::FontFamily::Proportional].iter().cloned());
+        defs.families.insert(egui::FontFamily::Name(style::SEMIBOLD.into()), semibold);
         ctx.set_fonts(defs);
     }
 

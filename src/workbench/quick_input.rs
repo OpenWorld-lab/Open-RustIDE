@@ -213,7 +213,7 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
                         let gw = g.size().x;
                         ui.painter().galley(pos2(r.min.x + 8.0, r.center().y - g.size().y / 2.0), g, pal.fg);
                         if !detail.is_empty() {
-                            let right_aligned = !label.is_empty() && detail.contains('+');
+                            let right_aligned = !label.is_empty() && looks_like_shortcut(detail);
                             if right_aligned {
                                 ui.painter().text(pos2(r.max.x - 8.0, r.center().y), Align2::RIGHT_CENTER, detail, FontId::proportional(12.0), pal.desc);
                             } else {
@@ -243,4 +243,20 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
         close = false;
     }
     let _ = close;
+}
+
+/// Shortcut labels (`Ctrl+K S`, `F1`) sit on the right; paths and other details follow the label.
+fn looks_like_shortcut(d: &str) -> bool {
+    d.contains('+') || (d.len() <= 3 && d.starts_with('F') && d[1..].chars().all(|c| c.is_ascii_digit()) && d.len() > 1)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn shortcut_labels() {
+        assert!(super::looks_like_shortcut("F1"));
+        assert!(super::looks_like_shortcut("Ctrl+K Ctrl+O"));
+        assert!(!super::looks_like_shortcut("src/workbench"));
+        assert!(!super::looks_like_shortcut("F"));
+    }
 }

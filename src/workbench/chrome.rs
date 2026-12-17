@@ -498,7 +498,7 @@ pub fn notifications(wb: &mut Workbench, ctx: &egui::Context) {
 }
 
 /// Draws the Open RustIDE mark (see `brand.rs`) as vector shapes in `r`.
-fn paint_mark(p: &egui::Painter, r: Rect) {
+pub(super) fn paint_mark(p: &egui::Painter, r: Rect) {
     use crate::brand::{BRACKETS, CANVAS, CORNER, CREAM, CURSOR, CYAN, INK, STROKE};
     let k = r.width() / CANVAS;
     let at = |(x, y): (f32, f32)| pos2(r.min.x + x * k, r.min.y + y * k);

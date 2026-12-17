@@ -4,6 +4,10 @@
 use std::path::PathBuf;
 
 pub fn user_data_dir() -> PathBuf {
+    // Lets checks and screenshots run against an empty profile instead of the person's own.
+    if let Some(d) = std::env::var_os("OPEN_RUSTIDE_DATA_DIR") {
+        return PathBuf::from(d);
+    }
     let base = if cfg!(windows) {
         std::env::var_os("APPDATA").map(PathBuf::from)
     } else if cfg!(target_os = "macos") {

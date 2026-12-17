@@ -681,7 +681,7 @@ impl Workbench {
             "explorer.newFile" | "explorer.newFolder" => {
                 let target = self.explorer_selected.clone().map(|p| if p.is_dir() { p } else { p.parent().unwrap().to_path_buf() }).or(self.folder.clone());
                 if let Some(t) = target {
-                    let file = cmd.ends_with("Arquivo");
+                    let file = cmd.ends_with("File");
                     self.dialog = Some(super::Dialog::Input {
                         title: if file { "Novo arquivo".into() } else { "Nova pasta".into() },
                         value: String::new(),

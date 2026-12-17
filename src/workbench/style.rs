@@ -5,6 +5,12 @@ use eframe::egui::Color32;
 use rustide_extensions::theme::Theme;
 
 /// Corner radii of the Open World family (Open-Build `brand/BRAND.md`, "Formas").
+/// Font family name for titles: Segoe UI Semibold where present, else the UI font.
+pub const SEMIBOLD: &str = "semibold";
+pub fn semibold(size: f32) -> eframe::egui::FontId {
+    eframe::egui::FontId::new(size, eframe::egui::FontFamily::Name(SEMIBOLD.into()))
+}
+
 pub const RADIUS_CARD: u8 = 16;
 pub const RADIUS_POPOVER: u8 = 14;
 pub const RADIUS_CONTROL: u8 = 10;

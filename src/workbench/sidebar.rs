@@ -151,7 +151,7 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
 
 fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
-    let h = header(ui, &pal, "EXPLORER");
+    let h = header(ui, &pal, "EXPLORADOR");
     let _ = h;
     if wb.tree.is_none() {
         let mut open = true;
@@ -359,7 +359,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
     // Outline (from the language server's document symbols).
     if !wb.symbols.is_empty() && wb.symbols_doc == wb.active_doc_id() {
         let mut o = wb.explorer_outline;
-        section(ui, &pal, "OUTLINE", &mut o);
+        section(ui, &pal, "ESTRUTURA", &mut o);
         wb.explorer_outline = o;
     }
 }
@@ -377,7 +377,7 @@ pub fn primary_button(ui: &mut egui::Ui, pal: &Palette, text: &str) -> bool {
 
 fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
-    let h = header(ui, &pal, "SEARCH");
+    let h = header(ui, &pal, "BUSCAR");
     if header_button(ui, &pal, h, 0, Icon::Collapse, "Limpar resultados") {
         wb.search.results.clear();
         wb.search.query.pattern.clear();
@@ -584,7 +584,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
 
 fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
-    let h = header(ui, &pal, "SOURCE CONTROL");
+    let h = header(ui, &pal, "CONTROLE DE VERSÃO");
     if wb.scm.root.is_none() {
         egui::Frame::NONE.inner_margin(egui::Margin::symmetric(20, 8)).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 10.0);
@@ -619,7 +619,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
         let te = ui.add(egui::TextEdit::multiline(&mut wb.scm.message).hint_text(hint).desired_rows(1).desired_width(f32::INFINITY));
         wb.scm.input_focused = te.has_focus();
         let n = wb.scm.status.staged.len();
-        let label = if n > 0 { "✓ Commit".to_string() } else { "✓ Commit All".to_string() };
+        let label = if n > 0 { "✓ Fazer commit".to_string() } else { "✓ Commit de tudo".to_string() };
         if primary_button(ui, &pal, &label) {
             wb.actions.push(Action::Run("git.commit".into(), None));
         }
@@ -714,7 +714,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
         if !wb.scm.log.is_empty() {
             ui.add_space(6.0);
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::hover());
-            ui.painter().text(pos2(r.min.x + 12.0, r.center().y), Align2::LEFT_CENTER, "GRAPH", FontId::proportional(11.0), pal.sidebar_fg);
+            ui.painter().text(pos2(r.min.x + 12.0, r.center().y), Align2::LEFT_CENTER, "HISTÓRICO", FontId::proportional(11.0), pal.sidebar_fg);
             for (i, c) in wb.scm.log.clone().iter().enumerate() {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::hover());
                 if resp.hovered() {
@@ -728,7 +728,10 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
                     ui.painter().vline(x, r.min.y..=r.center().y, Stroke::new(2.0_f32, pal.list_highlight));
                 }
                 ui.painter().circle(pos2(x, r.center().y), 4.0, pal.sidebar_bg, Stroke::new(2.0_f32, pal.list_highlight));
-                let g = ui.painter().layout(c.message.clone(), FontId::proportional(style::UI_FONT), pal.sidebar_fg, r.width() - 140.0);
+                let mut job =
+                    egui::text::LayoutJob::single_section(c.message.clone(), egui::TextFormat::simple(FontId::proportional(style::UI_FONT), pal.sidebar_fg));
+                job.wrap = egui::text::TextWrapping::truncate_at_width((r.width() - 140.0).max(40.0));
+                let g = ui.painter().layout_job(job);
                 ui.painter().galley(pos2(x + 12.0, r.center().y - g.size().y / 2.0), g, pal.sidebar_fg);
                 ui.painter().text(pos2(r.max.x - 8.0, r.center().y), Align2::RIGHT_CENTER, &c.author, FontId::proportional(11.5), pal.desc);
                 resp.on_hover_text(format!("{} {}\n{} — {}", c.hash, c.message, c.author, c.date));
@@ -811,7 +814,7 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         // Variables.
         let mut open = true;
-        section(ui, &pal, "VARIABLES", &mut open);
+        section(ui, &pal, "VARIÁVEIS", &mut open);
         let scopes = wb.debug.scopes.clone();
         for s in scopes {
             var_tree(wb, ui, &pal, &s.name, s.reference, 0);
@@ -909,7 +912,7 @@ fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, re
 
 fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
-    let h = header(ui, &pal, "EXTENSIONS");
+    let h = header(ui, &pal, "EXTENSÕES");
     if header_button(ui, &pal, h, 0, Icon::Refresh, "Atualizar") {
         wb.extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
     }
@@ -990,5 +993,3 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
         }
     });
 }
-
-pub fn _unused(_: &style::Palette) {}

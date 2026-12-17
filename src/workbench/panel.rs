@@ -21,7 +21,7 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
     let mut x = tr.min.x + 12.0;
     let problems = wb.problems.values().map(|v| v.len()).sum::<usize>();
     for (view, label) in
-        [(PanelView::Problems, "PROBLEMS"), (PanelView::Output, "OUTPUT"), (PanelView::DebugConsole, "CONSOLE DE DEPURAÇÃO"), (PanelView::Terminal, "TERMINAL")]
+        [(PanelView::Problems, "PROBLEMAS"), (PanelView::Output, "SAÍDA"), (PanelView::DebugConsole, "CONSOLE DE DEPURAÇÃO"), (PanelView::Terminal, "TERMINAL")]
     {
         let g = ui.painter().layout_no_wrap(label.into(), FontId::proportional(11.0), pal.fg);
         let extra = if view == PanelView::Problems && problems > 0 { 24.0 } else { 0.0 };

@@ -173,7 +173,7 @@ pub fn language_name(id: &str) -> String {
         "yaml" => "YAML".into(),
         "html" => "HTML".into(),
         "css" => "CSS".into(),
-        "go" => "Ir".into(),
+        "go" => "Go".into(),
         other => {
             let mut s = other.to_string();
             if let Some(f) = s.get_mut(0..1) {

@@ -10,6 +10,8 @@
 
 ![Open RustIDE](docs/imagens/open-rustide.png)
 
+![Tela de boas-vindas do Open RustIDE](docs/imagens/boas-vindas.png)
+
 ## O que já funciona
 
 - **Editor:** vários cursores, desfazer e refazer, comentar linhas, buscar e substituir, ir para a linha, minimapa.

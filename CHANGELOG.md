@@ -1,5 +1,15 @@
 # Novidades
 
+## Interface (em andamento)
+
+- Toda a interface em português do Brasil: menus, paleta de comandos, barras, painéis, avisos, configurações e boas-vindas. Ids de comando e chaves de configuração continuam iguais.
+- Nova tela de boas-vindas com a marca, ações em linhas com o atalho ao lado e pastas recentes.
+- Títulos em Segoe UI Semibold (600) e fonte de símbolos para ✓ ↑ ↓ não virarem quadradinhos.
+- Histórico do Git em uma linha por commit, cortado com reticências.
+- `--screenshot` ganhou `--size LARGURAxALTURA` e `--scene` (editor, boas-vindas, busca, git, paleta, configuracoes, claro). A janela abre fora da tela.
+- `OPEN_RUSTIDE_DATA_DIR` troca a pasta de dados, para prints e testes não usarem o perfil de ninguém.
+- Corrigido: a fonte da interface não carregava no Windows.
+
 ## Ciclo 1 — Fundação
 
 - O projeto agora se chama **Open RustIDE** e tem logo própria da família Open World: colchetes de código com um cursor ciano.

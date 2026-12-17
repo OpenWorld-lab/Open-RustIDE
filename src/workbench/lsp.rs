@@ -63,7 +63,7 @@ impl LspManager {
         let k = server_key(lang);
         if let Some(c) = self.clients.get(k) {
             return Some(if !c.alive {
-                format!("{} (stopped)", c.server_name)
+                format!("{} (parado)", c.server_name)
             } else if self.ready.contains(k) {
                 c.server_name.clone()
             } else {
