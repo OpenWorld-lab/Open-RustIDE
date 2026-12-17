@@ -1,5 +1,5 @@
 //! Workbench colors resolved from the active theme (VS Code color registry ids), and the
-//! layout sizes read from VS Code 1.151 (see MECHANICS.md).
+//! layout sizes (see docs/DECISOES.md).
 
 use eframe::egui::Color32;
 use rustide_extensions::theme::Theme;

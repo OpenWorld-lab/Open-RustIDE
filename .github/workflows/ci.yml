@@ -21,7 +21,14 @@ jobs:
         os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object ids, which actions/checkout cannot fetch yet.
+      - name: Baixa o código
+        shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
       - name: Bibliotecas do sistema (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -38,4 +45,4 @@ jobs:
       - name: Testes
         run: cargo test --workspace
       - name: Build de release
-        run: cargo build --release
+        run: cargo build --release --locked

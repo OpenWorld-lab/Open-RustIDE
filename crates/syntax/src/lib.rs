@@ -3,7 +3,7 @@
 //! until the states agree again (`textModelTokens.ts`). Open RustIDE keeps that model — per-line
 //! end states and an incremental cache — with a built-in lexer per language family that
 //! emits TextMate scope names, so any VS Code color theme colors it. TextMate grammar and
-//! tree-sitter backends plug in behind the same `Tokenizer` (PLAN.md, milestone 3).
+//! tree-sitter backends plug in behind the same `Tokenizer` (docs/ROADMAP.md).
 #![forbid(unsafe_code)]
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

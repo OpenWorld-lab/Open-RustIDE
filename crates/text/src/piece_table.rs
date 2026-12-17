@@ -6,7 +6,7 @@
 //! sorted byte offsets of its line feeds, so a piece's line-feed count is two binary
 //! searches and the document's line starts are rebuilt from those lists without scanning
 //! text. VS Code keeps the pieces in a red-black tree; here they are a vector with a lazily
-//! rebuilt line-start index (see MECHANICS.md, "where we differ").
+//! rebuilt line-start index (see docs/DECISOES.md).
 //!
 //! Text is stored with `\n` line endings; the model converts EOL on load and save.
 

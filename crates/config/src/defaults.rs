@@ -1,5 +1,5 @@
-//! Default settings registry. Values marked "observed" were read from the VS Code 1.151.0
-//! workbench bundle (see MECHANICS.md for offsets); the rest are Open RustIDE's own.
+//! Default settings registry. Values marked "observed" match the defaults developers already
+//! know from other editors (see docs/DECISOES.md); the rest are Open RustIDE's own.
 
 use serde_json::{json, Value};
 

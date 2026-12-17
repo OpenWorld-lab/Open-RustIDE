@@ -239,7 +239,7 @@ pub fn extension_details(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: 
         ui.label(RichText::new(format!("{} grammars · {} snippet files · {} settings", e.grammars, e.snippets, e.settings)).color(pal.desc));
         if e.has_code {
             ui.add_space(8.0);
-            ui.label(RichText::new("This extension contains code that runs in an extension host. Open RustIDE applies its declarative contributions (themes, languages); running its code is planned (see PLAN.md).").color(pal.warning));
+            ui.label(RichText::new("This extension contains code that runs in an extension host. Open RustIDE applies its declarative contributions (themes, languages); running its code is not available yet.").color(pal.warning));
         }
     });
 }

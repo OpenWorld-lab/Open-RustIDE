@@ -2,7 +2,7 @@
 //! its `contributes` section (themes, languages, grammars, commands, configuration,
 //! keybindings) before any extension code runs; that part is implemented here natively, so
 //! theme and language extensions already work. Running extension *code* (the `vscode` API in
-//! an extension host) is the next milestone (see PLAN.md).
+//! an extension host) is an open decision (see docs/ROADMAP.md).
 #![forbid(unsafe_code)]
 
 pub mod theme;

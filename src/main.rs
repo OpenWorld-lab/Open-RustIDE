@@ -1,5 +1,5 @@
-//! Open RustIDE: an independent, native code editor written in Rust, modelled on the architecture
-//! of VS Code (see ARCHITECTURE.md and PLAN.md).
+//! Open RustIDE: an independent, native code editor written in Rust, part of the Open World family
+//! (see docs/DECISOES.md and docs/ROADMAP.md).
 //!
 //! Usage: `open-rustide [folder] [files...] [--screenshot out.png] [--export-icon dir]`
 
