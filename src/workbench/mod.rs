@@ -212,7 +212,7 @@ impl Workbench {
             closed: Vec::new(),
             sidebar_visible: true,
             view: View::Explorer,
-            sidebar_width: 300.0,
+            sidebar_width: 320.0,
             panel_visible: false,
             panel_view: PanelView::Terminal,
             panel_height: 250.0,
@@ -424,10 +424,22 @@ impl Workbench {
         v.selection.stroke = egui::Stroke::new(1.0_f32, p.fg);
         v.hyperlink_color = p.list_highlight;
         v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, p.widget_border);
-        v.widgets.inactive.weak_bg_fill = p.input_bg;
+        v.widgets.inactive.weak_bg_fill = p.surface;
         v.widgets.inactive.bg_fill = p.input_bg;
+        v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, p.card_border);
+        v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0_f32, p.fg);
         v.widgets.hovered.weak_bg_fill = p.list_hover;
-        v.widgets.active.weak_bg_fill = p.list_active;
+        v.widgets.hovered.bg_fill = p.list_hover;
+        v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, p.card_border);
+        v.widgets.active.weak_bg_fill = p.accent_subtle;
+        v.widgets.active.bg_fill = p.accent_subtle;
+        v.widgets.open.weak_bg_fill = p.surface;
+        v.widgets.noninteractive.bg_fill = p.widget_bg;
+        v.widgets.noninteractive.weak_bg_fill = p.editor_bg;
+        v.faint_bg_color = p.surface;
+        v.text_cursor.stroke = egui::Stroke::new(2.0_f32, p.accent);
+        v.selection.bg_fill = p.accent_subtle;
+        v.selection.stroke = egui::Stroke::new(1.0_f32, p.accent_ink);
         // Open World shapes and shadows (Open-Build brand/tokens.json).
         let shadow_alpha = if p.dark { 150 } else { 40 };
         v.window_shadow = egui::epaint::Shadow { offset: [0, 14], blur: 36, spread: 0, color: Color32::from_black_alpha(shadow_alpha) };
@@ -439,8 +451,12 @@ impl Workbench {
         }
         ctx.set_visuals(v);
         ctx.style_mut(|s| {
-            s.spacing.item_spacing = egui::vec2(6.0, 3.0);
-            s.spacing.button_padding = egui::vec2(6.0, 2.0);
+            s.spacing.item_spacing = egui::vec2(8.0, 4.0);
+            s.spacing.button_padding = egui::vec2(10.0, 4.0);
+            s.spacing.interact_size.y = 26.0;
+            s.spacing.menu_margin = egui::Margin::same(6);
+            s.spacing.scroll = egui::style::ScrollStyle { bar_width: 8.0, floating: true, ..egui::style::ScrollStyle::thin() };
+            s.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(style::RADIUS_BUTTON);
             s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(style::UI_FONT));
             s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(style::UI_FONT));
             s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(11.0));
@@ -1123,9 +1139,11 @@ impl eframe::App for Workbench {
         if self.sidebar_visible {
             sidebar::show(self, ctx);
         }
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(self.pal.editor_bg)).show(ctx, |ui| {
-            self.main_area(ui);
-        });
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.fill(self.pal.base).inner_margin(egui::Margin { left: 0, right: style::GAP as i8, top: 0, bottom: style::GAP as i8 }))
+            .show(ctx, |ui| {
+                self.main_area(ui);
+            });
         quick_input::show(self, ctx);
         chrome::dialogs(self, ctx);
         chrome::notifications(self, ctx);
@@ -1198,6 +1216,7 @@ impl Workbench {
 
     fn main_area(&mut self, ui: &mut egui::Ui) {
         let full = ui.max_rect();
+        let gap = style::GAP;
         let panel_h = if self.panel_visible {
             if self.panel_maximized {
                 full.height() - 40.0
@@ -1207,37 +1226,42 @@ impl Workbench {
         } else {
             0.0
         };
-        let editor_rect = egui::Rect::from_min_max(full.min, egui::pos2(full.max.x, full.max.y - panel_h));
+        let editor_bottom = if panel_h > 0.0 { full.max.y - panel_h - gap } else { full.max.y };
+        let editor_rect = egui::Rect::from_min_max(full.min, egui::pos2(full.max.x, editor_bottom));
         let groups = self.groups.len();
-        let w = editor_rect.width() / groups as f32;
+        let w = (editor_rect.width() - gap * (groups as f32 - 1.0)) / groups as f32;
         for gi in 0..groups {
-            let r = egui::Rect::from_min_size(egui::pos2(editor_rect.min.x + w * gi as f32, editor_rect.min.y), egui::vec2(w, editor_rect.height()));
+            let r = egui::Rect::from_min_size(egui::pos2(editor_rect.min.x + (w + gap) * gi as f32, editor_rect.min.y), egui::vec2(w, editor_rect.height()));
+            style::card_bg(ui.painter(), r, self.pal.editor_bg);
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("group", gi)));
             child.set_clip_rect(r);
             editor_view::group_ui(self, &mut child, gi);
-            if gi > 0 {
-                ui.painter().vline(r.min.x, r.y_range(), egui::Stroke::new(1.0_f32, self.pal.panel_border));
-            }
+            style::card_finish(ui.painter(), r, self.pal.base, self.pal.card_border);
         }
         if self.panel_visible {
             let pr = egui::Rect::from_min_max(egui::pos2(full.min.x, full.max.y - panel_h), full.max);
-            // Splitter.
-            let split = egui::Rect::from_min_max(egui::pos2(pr.min.x, pr.min.y - 3.0), egui::pos2(pr.max.x, pr.min.y + 3.0));
+            // Splitter: the gap above the panel.
+            let split = egui::Rect::from_min_max(egui::pos2(pr.min.x, pr.min.y - gap), egui::pos2(pr.max.x, pr.min.y));
             let resp = ui.interact(split, egui::Id::new("panel-splitter"), egui::Sense::drag());
             if resp.hovered() || resp.dragged() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+                ui.painter().hline(
+                    egui::Rangef::new(pr.center().x - 24.0, pr.center().x + 24.0),
+                    split.center().y,
+                    egui::Stroke::new(2.0_f32, self.pal.accent),
+                );
             }
             if resp.dragged() {
                 self.panel_height = (self.panel_height - resp.drag_delta().y).clamp(80.0, full.height() - 80.0);
                 self.panel_maximized = false;
             }
+            style::card_bg(ui.painter(), pr, self.pal.panel_bg);
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(pr).id_salt("panel"));
             child.set_clip_rect(pr);
             panel::show(self, &mut child);
-            ui.painter().hline(pr.x_range(), pr.min.y, egui::Stroke::new(1.0_f32, self.pal.panel_border));
+            style::card_finish(ui.painter(), pr, self.pal.base, self.pal.card_border);
         }
     }
-
     pub fn process_actions(&mut self, ctx: &Context) {
         let mut guard = 0;
         while !self.actions.is_empty() && guard < 64 {

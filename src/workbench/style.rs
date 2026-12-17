@@ -15,15 +15,18 @@ pub const RADIUS_CARD: u8 = 16;
 pub const RADIUS_POPOVER: u8 = 14;
 pub const RADIUS_CONTROL: u8 = 10;
 pub const RADIUS_BUTTON: u8 = 8;
-pub const ACTIVITYBAR_WIDTH: f32 = 48.0;
-pub const ACTIVITY_ACTION_HEIGHT: f32 = 48.0;
-pub const STATUSBAR_HEIGHT: f32 = 22.0;
+pub const RADIUS_ROW: u8 = 6;
+/// Sidebar, editor and panel are cards on the window background, `GAP` apart.
+pub const GAP: f32 = 6.0;
+pub const ACTIVITYBAR_WIDTH: f32 = 52.0;
+pub const ACTIVITY_ACTION_HEIGHT: f32 = 44.0;
+pub const STATUSBAR_HEIGHT: f32 = 28.0;
 pub const STATUSBAR_FONT: f32 = 12.0;
-pub const TAB_HEIGHT: f32 = 35.0;
-pub const TITLEBAR_HEIGHT: f32 = 30.0;
-pub const BREADCRUMBS_HEIGHT: f32 = 22.0;
-pub const PANE_HEADER_HEIGHT: f32 = 22.0;
-pub const LIST_ROW_HEIGHT: f32 = 22.0;
+pub const TAB_HEIGHT: f32 = 40.0;
+pub const TITLEBAR_HEIGHT: f32 = 44.0;
+pub const BREADCRUMBS_HEIGHT: f32 = 26.0;
+pub const PANE_HEADER_HEIGHT: f32 = 28.0;
+pub const LIST_ROW_HEIGHT: f32 = 26.0;
 pub const UI_FONT: f32 = 13.0;
 pub const SCROLLBAR_SIZE: f32 = 14.0;
 pub const CURSOR_BLINK_MS: u128 = 500;
@@ -35,6 +38,14 @@ pub fn c(v: [u8; 4]) -> Color32 {
 #[derive(Clone)]
 pub struct Palette {
     pub dark: bool,
+    /// Window background behind the cards (title bar, activity bar, status bar).
+    pub base: Color32,
+    pub card_border: Color32,
+    /// Raised surfaces: active tab, pressed rows, kbd chips.
+    pub surface: Color32,
+    pub accent: Color32,
+    pub accent_subtle: Color32,
+    pub accent_ink: Color32,
     pub fg: Color32,
     pub desc: Color32,
     pub focus: Color32,
@@ -62,21 +73,16 @@ pub struct Palette {
     pub activity_bg: Color32,
     pub activity_fg: Color32,
     pub activity_inactive: Color32,
-    pub activity_border: Color32,
     pub badge_bg: Color32,
     pub badge_fg: Color32,
     pub status_bg: Color32,
     pub status_fg: Color32,
     pub status_debug_bg: Color32,
-    pub remote_bg: Color32,
-    pub remote_fg: Color32,
     pub title_bg: Color32,
     pub title_fg: Color32,
     pub tab_active_bg: Color32,
-    pub tab_inactive_bg: Color32,
     pub tab_active_fg: Color32,
     pub tab_inactive_fg: Color32,
-    pub tab_border_top: Color32,
     pub tabs_bg: Color32,
     pub panel_bg: Color32,
     pub panel_border: Color32,
@@ -172,6 +178,12 @@ impl Palette {
         }
         Palette {
             dark: d,
+            base: g(&["openWorld.windowBackground"], [0x0b, 0x0c, 0x0e, 255], [0xe6, 0xe9, 0xee, 255]),
+            card_border: g(&["openWorld.cardBorder"], [0x23, 0x27, 0x2e, 255], [0xd6, 0xda, 0xe1, 255]),
+            surface: g(&["openWorld.surface"], [0x22, 0x25, 0x2a, 255], [0xec, 0xee, 0xf2, 255]),
+            accent: g(&["openWorld.accent"], [0x42, 0x87, 0xf5, 255], [0x0c, 0x61, 0xe9, 255]),
+            accent_subtle: g(&["openWorld.accentSubtle"], [0x1d, 0x36, 0x58, 255], [0xdc, 0xe8, 0xfc, 255]),
+            accent_ink: g(&["openWorld.accentInk"], [0x6e, 0xa2, 0xf7, 255], [0x0c, 0x61, 0xe9, 255]),
             fg,
             desc: g(&["descriptionForeground"], [0x9d, 0x9d, 0x9d, 255], [0x71, 0x71, 0x71, 255]),
             focus: g(&["focusBorder"], [0x00, 0x7f, 0xd4, 255], [0x00, 0x5f, 0xb8, 255]),
@@ -199,21 +211,16 @@ impl Palette {
             activity_bg: g(&["activityBar.background"], [0x33, 0x33, 0x33, 255], [0x2c, 0x2c, 0x2c, 255]),
             activity_fg: g(&["activityBar.foreground"], [255, 255, 255, 255], [255, 255, 255, 255]),
             activity_inactive: g(&["activityBar.inactiveForeground"], [0x85, 0x85, 0x85, 255], [0x61, 0x61, 0x61, 255]),
-            activity_border: g(&["activityBar.activeBorder", "activityBar.foreground"], [255, 255, 255, 255], [0x00, 0x5f, 0xb8, 255]),
             badge_bg: g(&["activityBarBadge.background", "badge.background"], [0x00, 0x7a, 0xcc, 255], [0x00, 0x5f, 0xb8, 255]),
             badge_fg: g(&["activityBarBadge.foreground", "badge.foreground"], [255, 255, 255, 255], [255, 255, 255, 255]),
             status_bg: g(&["statusBar.background"], [0x00, 0x7a, 0xcc, 255], [0xf8, 0xf8, 0xf8, 255]),
             status_fg: g(&["statusBar.foreground"], [255, 255, 255, 255], [0x3b, 0x3b, 0x3b, 255]),
             status_debug_bg: g(&["statusBar.debuggingBackground"], [0xcc, 0x66, 0x33, 255], [0xfd, 0x71, 0x6a, 255]),
-            remote_bg: g(&["statusBarItem.remoteBackground"], [0x16, 0x82, 0x5d, 255], [0x00, 0x5f, 0xb8, 255]),
-            remote_fg: g(&["statusBarItem.remoteForeground"], [255, 255, 255, 255], [255, 255, 255, 255]),
             title_bg: g(&["titleBar.activeBackground"], [0x3c, 0x3c, 0x3c, 255], [0xdd, 0xdd, 0xdd, 255]),
             title_fg: g(&["titleBar.activeForeground"], [0xcc, 0xcc, 0xcc, 255], [0x33, 0x33, 0x33, 255]),
             tab_active_bg: g(&["tab.activeBackground", "editor.background"], [0x1e, 0x1e, 0x1e, 255], [255, 255, 255, 255]),
-            tab_inactive_bg: g(&["tab.inactiveBackground"], [0x2d, 0x2d, 0x2d, 255], [0xec, 0xec, 0xec, 255]),
             tab_active_fg: g(&["tab.activeForeground"], [255, 255, 255, 255], [0x33, 0x33, 0x33, 255]),
             tab_inactive_fg: g(&["tab.inactiveForeground"], [0x96, 0x96, 0x96, 255], [0x8e, 0x8e, 0x8e, 255]),
-            tab_border_top: g(&["tab.activeBorderTop", "focusBorder"], [0x00, 0x7f, 0xd4, 255], [0x00, 0x5f, 0xb8, 255]),
             tabs_bg: g(&["editorGroupHeader.tabsBackground"], [0x25, 0x25, 0x26, 255], [0xf3, 0xf3, 0xf3, 255]),
             panel_bg: g(&["panel.background", "editor.background"], [0x1e, 0x1e, 0x1e, 255], [255, 255, 255, 255]),
             panel_border: g(&["panel.border"], [0x80, 0x80, 0x80, 0x59], [0x80, 0x80, 0x80, 0x59]),
@@ -262,4 +269,49 @@ impl Palette {
             C::Rgb(r, g, b) => Color32::from_rgb(r, g, b),
         }
     }
+}
+
+/// Paints a list row background inset from the card edges, with rounded corners.
+pub fn row_fill(p: &eframe::egui::Painter, r: eframe::egui::Rect, col: Color32) {
+    p.rect_filled(r.shrink2(eframe::egui::vec2(6.0, 1.0)), RADIUS_ROW, col);
+}
+
+pub const CARD_RADIUS: f32 = 10.0;
+
+/// Fills a card's body before its content is drawn.
+pub fn card_bg(p: &eframe::egui::Painter, r: eframe::egui::Rect, fill: Color32) {
+    p.rect_filled(r, CARD_RADIUS, fill);
+}
+
+/// Rounds a card off after its content is drawn: content is clipped to a plain rectangle,
+/// so a band of the window colour just outside the rounded outline hides the square
+/// corners, then a hairline border is drawn on top. The band (half the radius) stays
+/// inside the `GAP` between cards.
+pub fn card_finish(p: &eframe::egui::Painter, r: eframe::egui::Rect, base: Color32, border: Color32) {
+    use eframe::egui::{Stroke, StrokeKind};
+    let band = CARD_RADIUS * 0.5;
+    p.rect_stroke(r.expand(band / 2.0), CARD_RADIUS + band / 2.0, Stroke::new(band, base), StrokeKind::Middle);
+    p.rect_stroke(r, CARD_RADIUS, Stroke::new(1.0_f32, border), StrokeKind::Inside);
+}
+
+/// A keyboard shortcut drawn as small chips (`Ctrl` `P`), right-aligned at `right`.
+/// Returns the width used.
+pub fn kbd(p: &eframe::egui::Painter, right: eframe::egui::Pos2, keys: &str, pal: &Palette) -> f32 {
+    use eframe::egui::{pos2, vec2, Align2, FontId, Rect};
+    let font = FontId::proportional(11.0);
+    let mut x = right.x;
+    for (ci, chord) in keys.split(' ').filter(|s| !s.is_empty()).rev().enumerate() {
+        if ci > 0 {
+            x -= 5.0;
+        }
+        for part in chord.split('+').filter(|s| !s.is_empty()).rev() {
+            let g = p.layout_no_wrap(part.to_string(), font.clone(), pal.desc);
+            let w = (g.size().x + 10.0).max(18.0);
+            let r = Rect::from_min_size(pos2(x - w, right.y - 9.0), vec2(w, 18.0));
+            p.rect_filled(r, 4.0, pal.surface);
+            p.text(r.center(), Align2::CENTER_CENTER, part, font.clone(), pal.desc);
+            x -= w + 3.0;
+        }
+    }
+    right.x - x
 }

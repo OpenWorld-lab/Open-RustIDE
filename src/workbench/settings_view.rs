@@ -9,7 +9,10 @@ use serde_json::Value;
 
 fn page(ui: &mut egui::Ui, rect: Rect, bg: egui::Color32, f: impl FnOnce(&mut egui::Ui)) {
     ui.painter().rect_filled(rect, 0.0, bg);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(24.0, 12.0))));
+    // A centred column: long lines are hard to read on wide screens.
+    let w = (rect.width() - 48.0).clamp(240.0, 880.0);
+    let inner = Rect::from_min_size(pos2(rect.center().x - w / 2.0, rect.min.y + 16.0), vec2(w, rect.height() - 16.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
     child.set_clip_rect(rect);
     egui::ScrollArea::vertical().auto_shrink([false, false]).id_salt(rect.min.x as i32).show(&mut child, |ui| f(ui));
 }
@@ -19,14 +22,21 @@ pub fn settings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     let mut change: Option<(String, Value)> = None;
     let mut open_json = false;
     page(ui, rect, pal.editor_bg, |ui| {
+        ui.label(RichText::new("Configurações").font(style::semibold(22.0)).color(pal.fg));
+        ui.label(RichText::new(format!("Salvas em {}", wb.settings.user_file.display())).size(11.5).color(pal.desc));
+        ui.add_space(14.0);
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut wb.settings_query).hint_text("Buscar configurações").desired_width(ui.available_width() - 190.0));
-            if ui.button("Abrir configurações (JSON)").clicked() {
+            ui.add(
+                egui::TextEdit::singleline(&mut wb.settings_query)
+                    .hint_text(egui::RichText::new("Buscar configurações").color(pal.desc))
+                    .margin(vec2(10.0, 7.0))
+                    .desired_width((ui.available_width() - 200.0).max(120.0)),
+            );
+            if ui.button("Abrir como JSON").clicked() {
                 open_json = true;
             }
         });
-        ui.label(RichText::new(format!("Configurações do usuário: {}", wb.settings.user_file.display())).size(11.5).color(pal.desc));
-        ui.add_space(8.0);
+        ui.add_space(6.0);
         let q = wb.settings_query.to_lowercase();
         let mut group = String::new();
         for def in rustide_config::defaults::registry() {
@@ -35,65 +45,80 @@ pub fn settings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
             }
             let g = def.key.split('.').next().unwrap_or("").to_string();
             if g != group {
-                ui.add_space(10.0);
-                ui.label(RichText::new(capitalize(&g)).size(18.0).color(pal.fg));
+                ui.add_space(18.0);
+                ui.label(RichText::new(group_title(&g)).font(style::semibold(15.0)).color(pal.fg));
+                ui.add_space(6.0);
                 group = g;
             }
             let cur = wb.settings.get(def.key);
             let modified = wb.settings.is_modified(def.key);
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if modified {
-                    ui.label(RichText::new("●").color(pal.list_highlight));
-                }
-                let pretty = def.key.split('.').skip(1).map(capitalize).collect::<Vec<_>>().join(" › ");
-                ui.label(RichText::new(format!("{}: {pretty}", capitalize(def.key.split('.').next().unwrap_or("")))).strong().color(pal.fg));
-            });
-            ui.label(RichText::new(def.description).color(pal.desc).size(12.5));
-            match &cur {
-                Value::Bool(b) => {
-                    let mut v = *b;
-                    if ui.checkbox(&mut v, def.description).changed() {
-                        change = Some((def.key.into(), Value::Bool(v)));
-                    }
-                }
-                Value::Number(n) => {
-                    let mut v = n.as_f64().unwrap_or(0.0);
-                    if ui.add(egui::DragValue::new(&mut v).speed(1.0)).changed() {
-                        let val = if n.is_f64() { serde_json::json!(v) } else { serde_json::json!(v.round() as i64) };
-                        change = Some((def.key.into(), val));
-                    }
-                }
-                Value::String(s) if !def.options.is_empty() || def.key == "workbench.colorTheme" => {
-                    let opts: Vec<String> = if def.key == "workbench.colorTheme" {
-                        wb.theme_labels().into_iter().map(|t| t.0).collect()
-                    } else {
-                        def.options.iter().map(|s| s.to_string()).collect()
-                    };
-                    egui::ComboBox::from_id_salt(def.key).selected_text(s).width(260.0).show_ui(ui, |ui| {
-                        for o in opts {
-                            if ui.selectable_label(*s == o, &o).clicked() {
-                                change = Some((def.key.into(), Value::String(o)));
+            egui::Frame::NONE
+                .fill(pal.sidebar_bg)
+                .stroke(egui::Stroke::new(1.0_f32, if modified { pal.accent_subtle } else { pal.card_border }))
+                .corner_radius(style::RADIUS_CONTROL)
+                .inner_margin(egui::Margin::symmetric(14, 10))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let control_w = 280.0f32.min(ui.available_width() * 0.45);
+                        ui.allocate_ui_with_layout(vec2(ui.available_width() - control_w - 12.0, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                            ui.horizontal(|ui| {
+                                if modified {
+                                    ui.label(RichText::new("●").size(10.0).color(pal.accent_ink));
+                                }
+                                ui.add(egui::Label::new(RichText::new(def.description.trim_end_matches('.')).font(style::semibold(13.0)).color(pal.fg)).wrap());
+                            });
+                            ui.label(RichText::new(def.key).monospace().size(11.0).color(pal.desc));
+                            if modified && ui.link(RichText::new("Voltar ao padrão").size(11.5)).clicked() {
+                                change = Some((def.key.into(), Value::Null));
                             }
-                        }
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match &cur {
+                            Value::Bool(b) => {
+                                let mut v = *b;
+                                let label = if v { "Ligado" } else { "Desligado" };
+                                if ui.checkbox(&mut v, label).changed() {
+                                    change = Some((def.key.into(), Value::Bool(v)));
+                                }
+                            }
+                            Value::Number(n) => {
+                                let mut v = n.as_f64().unwrap_or(0.0);
+                                if ui.add(egui::DragValue::new(&mut v).speed(1.0)).changed() {
+                                    let val = if n.is_f64() { serde_json::json!(v) } else { serde_json::json!(v.round() as i64) };
+                                    change = Some((def.key.into(), val));
+                                }
+                            }
+                            Value::String(s) if !def.options.is_empty() || def.key == "workbench.colorTheme" => {
+                                let opts: Vec<String> = if def.key == "workbench.colorTheme" {
+                                    wb.theme_labels().into_iter().map(|t| t.0).collect()
+                                } else {
+                                    def.options.iter().map(|s| s.to_string()).collect()
+                                };
+                                egui::ComboBox::from_id_salt(def.key).selected_text(s).width(control_w).show_ui(ui, |ui| {
+                                    for o in opts {
+                                        if ui.selectable_label(*s == o, &o).clicked() {
+                                            change = Some((def.key.into(), Value::String(o)));
+                                        }
+                                    }
+                                });
+                            }
+                            Value::String(s) => {
+                                let mut v = s.clone();
+                                if ui.add(egui::TextEdit::singleline(&mut v).desired_width(control_w)).lost_focus() && v != *s {
+                                    change = Some((def.key.into(), Value::String(v)));
+                                }
+                            }
+                            _ => {
+                                if ui.link("Editar no settings.json").clicked() {
+                                    open_json = true;
+                                }
+                            }
+                        });
                     });
-                }
-                Value::String(s) => {
-                    let mut v = s.clone();
-                    if ui.add(egui::TextEdit::singleline(&mut v).desired_width(360.0)).lost_focus() && v != *s {
-                        change = Some((def.key.into(), Value::String(v)));
-                    }
-                }
-                _ => {
-                    if ui.link("Editar no settings.json").clicked() {
-                        open_json = true;
-                    }
-                }
-            }
-            if modified && ui.small_button("Voltar ao padrão").clicked() {
-                change = Some((def.key.into(), Value::Null));
-            }
+                });
+            ui.add_space(6.0);
         }
+        ui.add_space(24.0);
     });
     if open_json {
         wb.actions.push(Action::Run("workbench.action.openSettingsJson".into(), None));
@@ -120,7 +145,9 @@ pub fn keybindings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     page(ui, rect, pal.editor_bg, |ui| {
         ui.horizontal(|ui| {
             ui.add(
-                egui::TextEdit::singleline(&mut wb.keybindings_query).hint_text("Digite para buscar nos atalhos").desired_width(ui.available_width() - 220.0),
+                egui::TextEdit::singleline(&mut wb.keybindings_query)
+                    .hint_text(egui::RichText::new("Digite para buscar nos atalhos").color(pal.desc))
+                    .desired_width(ui.available_width() - 220.0),
             );
             if ui.button("Abrir atalhos (JSON)").clicked() {
                 open_json = true;
@@ -247,12 +274,17 @@ fn action_row(ui: &mut egui::Ui, pal: &style::Palette, icon: Icon, label: &str, 
     let fg = if resp.hovered() { pal.fg } else { pal.sidebar_fg };
     super::icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 18.0, r.center().y), vec2(16.0, 16.0)), icon, pal.focus);
     // The hint (shortcut or path) is laid out first so the label only gives up the room it needs.
-    let hint_g = (!hint.is_empty()).then(|| {
+    let is_key = super::quick_input::looks_like_shortcut(hint);
+    let hint_g = (!hint.is_empty() && !is_key).then(|| {
         let mut job = egui::text::LayoutJob::single_section(hint.to_string(), egui::TextFormat::simple(FontId::proportional(12.5), pal.desc));
         job.wrap = egui::text::TextWrapping::truncate_at_width((r.width() * 0.5).min(260.0));
         ui.painter().layout_job(job)
     });
-    let hint_w = hint_g.as_ref().map(|g| g.size().x + 16.0).unwrap_or(0.0);
+    let hint_w = if is_key {
+        style::kbd(ui.painter(), pos2(r.max.x - 10.0, r.center().y), hint, pal) + 16.0
+    } else {
+        hint_g.as_ref().map(|g| g.size().x + 16.0).unwrap_or(0.0)
+    };
     let mut job = egui::text::LayoutJob::single_section(label.to_string(), egui::TextFormat::simple(FontId::proportional(14.0), fg));
     job.wrap = egui::text::TextWrapping::truncate_at_width((r.width() - 46.0 - hint_w).max(40.0));
     let g = ui.painter().layout_job(job);
@@ -336,4 +368,21 @@ pub fn empty_group(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
             wb.actions.push(Action::Run("workbench.action.files.openFolder".into(), None));
         }
     });
+}
+
+/// Section titles of the settings editor, by the first segment of the key.
+fn group_title(g: &str) -> String {
+    match g {
+        "editor" => "Editor".into(),
+        "files" => "Arquivos".into(),
+        "search" => "Busca".into(),
+        "terminal" => "Terminal".into(),
+        "workbench" => "Aparência".into(),
+        "window" => "Janela".into(),
+        "git" => "Git".into(),
+        "scm" => "Controle de versão".into(),
+        "lsp" => "Servidores de linguagem".into(),
+        "debug" => "Depuração".into(),
+        other => capitalize(other),
+    }
 }

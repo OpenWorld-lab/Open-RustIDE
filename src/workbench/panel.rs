@@ -16,43 +16,46 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
     let rect = ui.max_rect();
     ui.painter().rect_filled(rect, 0.0, pal.panel_bg);
-    let title_h = 35.0;
+    let title_h = 40.0;
     let tr = Rect::from_min_size(rect.min, vec2(rect.width(), title_h));
-    let mut x = tr.min.x + 12.0;
+    let mut x = tr.min.x + 8.0;
     let problems = wb.problems.values().map(|v| v.len()).sum::<usize>();
     for (view, label) in
-        [(PanelView::Problems, "PROBLEMAS"), (PanelView::Output, "SAÍDA"), (PanelView::DebugConsole, "CONSOLE DE DEPURAÇÃO"), (PanelView::Terminal, "TERMINAL")]
+        [(PanelView::Problems, "Problemas"), (PanelView::Output, "Saída"), (PanelView::DebugConsole, "Console de depuração"), (PanelView::Terminal, "Terminal")]
     {
-        let g = ui.painter().layout_no_wrap(label.into(), FontId::proportional(11.0), pal.fg);
-        let extra = if view == PanelView::Problems && problems > 0 { 24.0 } else { 0.0 };
-        let r = Rect::from_min_size(pos2(x, tr.min.y), vec2(g.size().x + 16.0 + extra, title_h));
-        let resp = ui.interact(r, egui::Id::new(("panel-tab", label)), Sense::click());
         let active = wb.panel_view == view;
-        let col = if active || resp.hovered() { pal.panel_title_active } else { pal.desc };
-        ui.painter().text(pos2(r.min.x + 8.0, r.center().y), Align2::LEFT_CENTER, label, FontId::proportional(11.0), col);
-        if extra > 0.0 {
-            let b = Rect::from_center_size(pos2(r.max.x - 14.0, r.center().y), vec2(18.0, 16.0));
-            ui.painter().rect_filled(b, 8.0, pal.badge_bg);
-            ui.painter().text(b.center(), Align2::CENTER_CENTER, problems.to_string(), FontId::proportional(10.5), pal.badge_fg);
-        }
+        let font = if active { style::semibold(12.5) } else { FontId::proportional(12.5) };
+        let g = ui.painter().layout_no_wrap(label.into(), font.clone(), pal.fg);
+        let extra = if view == PanelView::Problems && problems > 0 { 26.0 } else { 0.0 };
+        let r = Rect::from_min_size(pos2(x, tr.min.y + 7.0), vec2(g.size().x + 22.0 + extra, title_h - 14.0));
+        let resp = ui.interact(r, egui::Id::new(("panel-tab", label)), Sense::click());
         if active {
-            ui.painter().hline(pos2(r.min.x + 8.0, 0.0).x..=r.max.x - 8.0, r.max.y - 6.0, Stroke::new(1.0_f32, pal.tab_border_top));
+            ui.painter().rect_filled(r, style::RADIUS_BUTTON, pal.tab_active_bg);
+        } else if resp.hovered() {
+            ui.painter().rect_filled(r, style::RADIUS_BUTTON, pal.list_hover.gamma_multiply(0.7));
+        }
+        let col = if active || resp.hovered() { pal.panel_title_active } else { pal.desc };
+        ui.painter().text(pos2(r.min.x + 11.0, r.center().y), Align2::LEFT_CENTER, label, font, col);
+        if extra > 0.0 {
+            let b = Rect::from_center_size(pos2(r.max.x - 18.0, r.center().y), vec2(20.0, 16.0));
+            ui.painter().rect_filled(b, 8.0, pal.accent);
+            ui.painter().text(b.center(), Align2::CENTER_CENTER, problems.to_string(), style::semibold(10.0), pal.badge_fg);
         }
         if resp.clicked() {
             wb.panel_view = view;
         }
-        x = r.max.x + 6.0;
+        x = r.max.x + 4.0;
     }
     // Panel actions (right side).
     let mut slot = 0.0;
     let mut action = |ui: &mut egui::Ui, icon: Icon, tip: &str| -> bool {
-        let b = Rect::from_center_size(pos2(tr.max.x - 18.0 - slot * 26.0, tr.center().y), vec2(22.0, 22.0));
+        let b = Rect::from_center_size(pos2(tr.max.x - 22.0 - slot * 30.0, tr.center().y), vec2(26.0, 26.0));
         slot += 1.0;
         let r = ui.interact(b, egui::Id::new(("panel-action", tip)), Sense::click()).on_hover_text(tip);
         if r.hovered() {
-            ui.painter().rect_filled(b, 4.0, pal.list_hover);
+            ui.painter().rect_filled(b, style::RADIUS_ROW, pal.surface);
         }
-        icons::paint(ui.painter(), b.shrink(4.0), icon, pal.fg);
+        icons::paint(ui.painter(), b.shrink(6.0), icon, if r.hovered() { pal.fg } else { pal.desc });
         r.clicked()
     };
     if action(ui, Icon::Close, "Esconder painel") {
@@ -117,7 +120,7 @@ fn problems_view(wb: &mut Workbench, ui: &mut egui::Ui) {
             for d in sorted {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
                 if resp.hovered() {
-                    ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                    style::row_fill(ui.painter(), r, pal.list_hover);
                 }
                 let (icon, col) = match d.severity {
                     rustide_lsp::Severity::Error => (Icon::Error, pal.error),
@@ -265,9 +268,9 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
             let r = Rect::from_min_size(pos2(lr.min.x, lr.min.y + i as f32 * 22.0), vec2(list_w, 22.0));
             let resp = ui.interact(r, egui::Id::new(("term-tab", i)), Sense::click());
             if i == wb.active_terminal {
-                ui.painter().rect_filled(r, 0.0, pal.list_active);
+                style::row_fill(ui.painter(), r, pal.list_active);
             } else if resp.hovered() {
-                ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                style::row_fill(ui.painter(), r, pal.list_hover);
             }
             let t: String = wb.terminals[i].title.chars().take(20).collect();
             ui.painter().text(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, format!("› {t}"), FontId::proportional(12.5), pal.fg);

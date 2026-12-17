@@ -22,11 +22,22 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
         ctx,
         |ui| {
             let r = ui.max_rect();
+            let mut menus_end = r.min.x;
             ui.horizontal_centered(|ui| {
-                ui.add_space(8.0);
-                paint_mark(ui.painter(), Rect::from_center_size(pos2(r.min.x + 18.0, r.center().y), vec2(18.0, 18.0)));
-                ui.add_space(26.0);
-                ui.style_mut().visuals.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+                ui.add_space(14.0);
+                paint_mark(ui.painter(), Rect::from_center_size(pos2(r.min.x + 26.0, r.center().y), vec2(22.0, 22.0)));
+                ui.add_space(30.0);
+                {
+                    let s = ui.style_mut();
+                    s.visuals.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+                    s.visuals.widgets.inactive.bg_stroke = Stroke::NONE;
+                    s.visuals.widgets.hovered.bg_stroke = Stroke::NONE;
+                    s.visuals.widgets.open.bg_stroke = Stroke::NONE;
+                    s.visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, pal.title_fg);
+                    s.visuals.widgets.hovered.weak_bg_fill = pal.surface;
+                    s.spacing.button_padding = vec2(9.0, 5.0);
+                    s.spacing.item_spacing = vec2(2.0, 0.0);
+                }
                 ui.menu_button("Arquivo", |ui| {
                     run(wb, ui, "Novo arquivo de texto", "workbench.action.files.newUntitledFile");
                     ui.separator();
@@ -128,40 +139,56 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
                     run(wb, ui, "Lista de atalhos", "workbench.action.openGlobalKeybindings");
                     run(wb, ui, "Mostrar saída do app", "workbench.action.output.toggleOutput");
                 });
+                menus_end = ui.min_rect().max.x;
             });
-            // Command center.
-            let cw = 380.0f32.min(r.width() * 0.35);
-            let cc = Rect::from_center_size(r.center(), vec2(cw, 22.0));
-            if cc.min.x > r.min.x + 520.0 {
-                let resp = ui.interact(cc, egui::Id::new("command-center"), Sense::click());
+            // Command center: centred when there is room, otherwise right after the menus.
+            let right_reserved = 84.0;
+            let mut cw = 460.0f32.min(r.width() * 0.4);
+            let mut cx = r.center().x - cw / 2.0;
+            if cx < menus_end + 16.0 {
+                cx = menus_end + 16.0;
+                cw = cw.min(r.max.x - right_reserved - cx);
+            }
+            if cw >= 180.0 {
+                let cc = Rect::from_min_size(pos2(cx, r.center().y - 15.0), vec2(cw, 30.0));
+                let resp = ui.interact(cc, egui::Id::new("command-center"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
                 ui.painter().rect(
                     cc,
-                    6.0,
-                    if resp.hovered() { pal.list_hover } else { pal.input_bg.gamma_multiply(0.6) },
-                    Stroke::new(1.0_f32, pal.widget_border),
+                    style::RADIUS_BUTTON,
+                    if resp.hovered() { pal.surface } else { pal.sidebar_bg },
+                    Stroke::new(1.0_f32, if resp.hovered() { pal.widget_border } else { pal.card_border }),
                     egui::StrokeKind::Inside,
                 );
-                icons::paint(ui.painter(), Rect::from_center_size(pos2(cc.min.x + 16.0, cc.center().y), vec2(14.0, 14.0)), Icon::Search, pal.desc);
-                let name = wb.folder.as_ref().and_then(|f| f.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Open RustIDE".into());
-                ui.painter().text(cc.center(), Align2::CENTER_CENTER, name, FontId::proportional(12.5), pal.title_fg);
+                icons::paint(ui.painter(), Rect::from_center_size(pos2(cc.min.x + 18.0, cc.center().y), vec2(14.0, 14.0)), Icon::Search, pal.desc);
+                let key = wb.keybindings.label_for("workbench.action.quickOpen").unwrap_or_default();
+                let kw = if cw > 300.0 && !key.is_empty() { style::kbd(ui.painter(), pos2(cc.max.x - 8.0, cc.center().y), &key, &pal) } else { 0.0 };
+                let mut job = egui::text::LayoutJob::default();
+                if let Some(name) = wb.folder.as_ref().and_then(|f| f.file_name()) {
+                    job.append(&name.to_string_lossy(), 0.0, egui::TextFormat::simple(style::semibold(12.5), pal.fg));
+                    job.append("  ·  ", 0.0, egui::TextFormat::simple(FontId::proportional(12.5), pal.desc));
+                }
+                job.append("Buscar arquivos e comandos", 0.0, egui::TextFormat::simple(FontId::proportional(12.5), pal.desc));
+                job.wrap = egui::text::TextWrapping::truncate_at_width(cw - 50.0 - kw);
+                let g = ui.painter().layout_job(job);
+                ui.painter().galley(pos2(cc.min.x + 34.0, cc.center().y - g.size().y / 2.0), g, pal.desc);
                 if resp.clicked() {
                     wb.actions.push(Action::Run("workbench.action.quickOpen".into(), None));
                 }
             }
             // Layout toggles at the right.
-            for (i, (icon, cmd, tip)) in [
-                (Icon::Split, "workbench.action.togglePanel", "Mostrar ou esconder painel (Ctrl+J)"),
-                (Icon::Files, "workbench.action.toggleSidebarVisibility", "Mostrar ou esconder barra lateral (Ctrl+B)"),
+            for (i, (icon, cmd, tip, on)) in [
+                (Icon::Split, "workbench.action.togglePanel", "Mostrar ou esconder painel (Ctrl+J)", wb.panel_visible),
+                (Icon::Files, "workbench.action.toggleSidebarVisibility", "Mostrar ou esconder barra lateral (Ctrl+B)", wb.sidebar_visible),
             ]
             .into_iter()
             .enumerate()
             {
-                let b = Rect::from_center_size(pos2(r.max.x - 20.0 - i as f32 * 28.0, r.center().y), vec2(22.0, 22.0));
+                let b = Rect::from_center_size(pos2(r.max.x - 24.0 - i as f32 * 32.0, r.center().y), vec2(28.0, 28.0));
                 let resp = ui.interact(b, egui::Id::new(("layout", i)), Sense::click()).on_hover_text(tip);
                 if resp.hovered() {
-                    ui.painter().rect_filled(b, 4.0, pal.list_hover);
+                    ui.painter().rect_filled(b, style::RADIUS_BUTTON, pal.surface);
                 }
-                icons::paint(ui.painter(), b.shrink(4.0), icon, pal.title_fg);
+                icons::paint(ui.painter(), b.shrink(7.0), icon, if on { pal.fg } else { pal.desc });
                 if resp.clicked() {
                     wb.actions.push(Action::Run(cmd.into(), None));
                 }
@@ -179,6 +206,12 @@ pub fn activity_bar(wb: &mut Workbench, ctx: &egui::Context) {
         .show_separator_line(false)
         .show(ctx, |ui| {
             let r = ui.max_rect();
+            // One rounded slot per view; the active one is an accent pill.
+            let slot = |i: f32, from_bottom: bool| {
+                let y =
+                    if from_bottom { r.max.y - style::GAP - (i + 1.0) * style::ACTIVITY_ACTION_HEIGHT } else { r.min.y + i * style::ACTIVITY_ACTION_HEIGHT };
+                Rect::from_min_size(pos2(r.min.x, y), vec2(style::ACTIVITYBAR_WIDTH, style::ACTIVITY_ACTION_HEIGHT))
+            };
             let items = [
                 (View::Explorer, Icon::Files, "Explorador (Ctrl+Shift+E)"),
                 (View::Search, Icon::Search, "Buscar (Ctrl+Shift+F)"),
@@ -187,25 +220,33 @@ pub fn activity_bar(wb: &mut Workbench, ctx: &egui::Context) {
                 (View::Extensions, Icon::Extensions, "Extensões (Ctrl+Shift+X)"),
             ];
             for (i, (view, icon, tip)) in items.into_iter().enumerate() {
-                let a = Rect::from_min_size(
-                    pos2(r.min.x, r.min.y + i as f32 * style::ACTIVITY_ACTION_HEIGHT),
-                    vec2(style::ACTIVITYBAR_WIDTH, style::ACTIVITY_ACTION_HEIGHT),
-                );
-                let resp = ui.interact(a, egui::Id::new(("activity", i)), Sense::click()).on_hover_text(tip);
+                let a = slot(i as f32, false);
+                let pill = Rect::from_center_size(a.center(), vec2(38.0, 38.0));
+                let resp = ui.interact(pill, egui::Id::new(("activity", i)), Sense::click()).on_hover_text(tip);
                 let active = wb.sidebar_visible && wb.view == view;
                 if active {
-                    ui.painter().vline(a.min.x + 1.0, a.y_range(), Stroke::new(2.0_f32, pal.activity_border));
+                    ui.painter().rect_filled(pill, style::RADIUS_CONTROL, pal.accent_subtle);
+                } else if resp.hovered() {
+                    ui.painter().rect_filled(pill, style::RADIUS_CONTROL, pal.surface);
                 }
-                let col = if active || resp.hovered() { pal.activity_fg } else { pal.activity_inactive };
-                icons::paint(ui.painter(), Rect::from_center_size(a.center(), vec2(24.0, 24.0)), icon, col);
+                let col = if active {
+                    pal.accent_ink
+                } else if resp.hovered() {
+                    pal.activity_fg
+                } else {
+                    pal.activity_inactive
+                };
+                icons::paint(ui.painter(), Rect::from_center_size(a.center(), vec2(21.0, 21.0)), icon, col);
                 let badge = match view {
                     View::Scm => wb.scm.change_count(),
                     _ => 0,
                 };
                 if badge > 0 {
-                    let b = Rect::from_center_size(pos2(a.center().x + 10.0, a.center().y + 10.0), vec2(16.0 + if badge > 9 { 6.0 } else { 0.0 }, 16.0));
-                    ui.painter().rect_filled(b, 8.0, pal.badge_bg);
-                    ui.painter().text(b.center(), Align2::CENTER_CENTER, badge.to_string(), FontId::proportional(9.5), pal.badge_fg);
+                    let text = if badge > 99 { "99+".to_string() } else { badge.to_string() };
+                    let w = 16.0f32.max(7.0 * text.len() as f32 + 7.0);
+                    let b = Rect::from_center_size(pos2(pill.max.x - 6.0, pill.min.y + 7.0), vec2(w, 16.0));
+                    ui.painter().rect(b, 8.0, pal.accent, Stroke::new(2.0_f32, pal.activity_bg), egui::StrokeKind::Outside);
+                    ui.painter().text(b.center(), Align2::CENTER_CENTER, text, style::semibold(9.5), pal.badge_fg);
                 }
                 if resp.clicked() {
                     if wb.view == view && wb.sidebar_visible {
@@ -217,14 +258,15 @@ pub fn activity_bar(wb: &mut Workbench, ctx: &egui::Context) {
                 }
             }
             for (i, (icon, tip)) in [(Icon::Gear, "Gerenciar"), (Icon::Account, "Contas")].into_iter().enumerate() {
-                let a = Rect::from_min_size(
-                    pos2(r.min.x, r.max.y - (i + 1) as f32 * style::ACTIVITY_ACTION_HEIGHT),
-                    vec2(style::ACTIVITYBAR_WIDTH, style::ACTIVITY_ACTION_HEIGHT),
-                );
-                let resp = ui.interact(a, egui::Id::new(("activity-bottom", i)), Sense::click()).on_hover_text(tip);
+                let a = slot(i as f32, true);
+                let pill = Rect::from_center_size(a.center(), vec2(38.0, 38.0));
+                let resp = ui.interact(pill, egui::Id::new(("activity-bottom", i)), Sense::click()).on_hover_text(tip);
+                if resp.hovered() {
+                    ui.painter().rect_filled(pill, style::RADIUS_CONTROL, pal.surface);
+                }
                 icons::paint(
                     ui.painter(),
-                    Rect::from_center_size(a.center(), vec2(24.0, 24.0)),
+                    Rect::from_center_size(a.center(), vec2(21.0, 21.0)),
                     icon,
                     if resp.hovered() { pal.activity_fg } else { pal.activity_inactive },
                 );
@@ -242,7 +284,6 @@ pub fn activity_bar(wb: &mut Workbench, ctx: &egui::Context) {
             }
         });
 }
-
 pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
     if !wb.settings.bool("workbench.statusBar.visible", true) {
         return;
@@ -254,22 +295,21 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
         ctx,
         |ui| {
             let r = ui.max_rect();
-            ui.painter().hline(r.x_range(), r.min.y, Stroke::new(1.0_f32, pal.panel_border));
             let font = FontId::proportional(style::STATUSBAR_FONT);
             let pending: std::cell::RefCell<Vec<Action>> = Default::default();
             let item = |ui: &mut egui::Ui, x: &mut f32, right: bool, text: String, tip: &str, cmd: Option<&str>| {
                 let g = ui.painter().layout_no_wrap(text.clone(), font.clone(), fg);
-                let w = g.size().x + 16.0;
+                let w = g.size().x + 18.0;
                 let rr = if right {
                     Rect::from_min_size(pos2(*x - w, r.min.y), vec2(w, r.height()))
                 } else {
                     Rect::from_min_size(pos2(*x, r.min.y), vec2(w, r.height()))
                 };
                 let resp = ui.interact(rr, egui::Id::new(("status", text.clone(), right)), Sense::click());
-                if resp.hovered() {
-                    ui.painter().rect_filled(rr, 0.0, pal.list_hover);
+                if resp.hovered() && cmd.is_some() {
+                    ui.painter().rect_filled(rr.shrink2(vec2(1.0, 4.0)), style::RADIUS_ROW, pal.surface);
                 }
-                ui.painter().galley(pos2(rr.min.x + 8.0, rr.center().y - g.size().y / 2.0), g, fg);
+                ui.painter().galley(pos2(rr.min.x + 9.0, rr.center().y - g.size().y / 2.0), g, fg);
                 if !tip.is_empty() {
                     resp.clone().on_hover_text(tip);
                 }
@@ -284,11 +324,8 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
                     *x += w;
                 }
             };
-            // Remote indicator.
-            let rem = Rect::from_min_size(r.min, vec2(34.0, r.height()));
-            ui.painter().rect_filled(rem, 0.0, pal.remote_bg);
-            icons::paint(ui.painter(), Rect::from_center_size(rem.center(), vec2(14.0, 14.0)), Icon::Remote, pal.remote_fg);
-            let mut x = rem.max.x + 2.0;
+            let mut x = r.min.x + 10.0;
+
             if wb.scm.root.is_some() {
                 let st = &wb.scm.status;
                 let sync = if st.ahead + st.behind > 0 { format!("  ↓{} ↑{}", st.behind, st.ahead) } else { String::new() };
@@ -301,7 +338,7 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
             });
             item(ui, &mut x, false, format!("⊗ {e}  ⚠ {w}"), "Nenhum problema", Some("workbench.actions.view.problems"));
             if wb.debug.active() {
-                item(ui, &mut x, false, "▶ Debugging".into(), "", Some("workbench.view.debug"));
+                item(ui, &mut x, false, "▶ Depurando".into(), "", Some("workbench.view.debug"));
             }
             if let Some((m, t)) = &wb.status_message {
                 if t.elapsed() < Duration::from_secs(5) {
@@ -313,7 +350,7 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
                 let p: String = wb.lsp.progress.chars().take(60).collect();
                 item(ui, &mut x, false, format!("⟳ {p}"), "", None);
             }
-            let mut rx = r.max.x - 4.0;
+            let mut rx = r.max.x - 10.0;
             item(ui, &mut rx, true, "🔔".into(), "Notificações", Some("notifications.toggleList"));
             if let Some(id) = wb.active_doc_id() {
                 let (pos, sels, tab, spaces, enc, eol, lang, selected) = {
@@ -373,12 +410,19 @@ pub fn dialogs(wb: &mut Workbench, ctx: &egui::Context) {
         .title_bar(false)
         .resizable(false)
         .collapsible(false)
-        .anchor(egui::Align2::CENTER_TOP, vec2(0.0, 80.0))
-        .fixed_size(vec2(420.0, 0.0))
-        .frame(egui::Frame::window(&ctx.style()).fill(pal.widget_bg))
+        .anchor(egui::Align2::CENTER_TOP, vec2(0.0, 96.0))
+        .fixed_size(vec2(440.0, 0.0))
+        .frame(
+            egui::Frame::window(&ctx.style())
+                .fill(pal.widget_bg)
+                .stroke(Stroke::new(1.0_f32, pal.card_border))
+                .corner_radius(style::RADIUS_CARD)
+                .inner_margin(20),
+        )
         .show(ctx, |ui| match &mut dialog {
             Dialog::Input { title, value, action, target } => {
-                ui.label(RichText::new(title.as_str()).strong());
+                ui.label(RichText::new(title.as_str()).font(style::semibold(15.0)).color(pal.fg));
+                ui.add_space(4.0);
                 let te = ui.add(egui::TextEdit::singleline(value).desired_width(f32::INFINITY));
                 te.request_focus();
                 if let Err(e) = rustide_files::ops::validate_name(value) {
@@ -386,8 +430,9 @@ pub fn dialogs(wb: &mut Workbench, ctx: &egui::Context) {
                         ui.label(RichText::new(e).color(pal.error).size(12.0));
                     }
                 }
-                ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() || enter {
+                ui.add_space(12.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary(ui, &pal, "OK") || enter {
                         result = Some((action.clone(), target.clone(), value.clone()));
                     }
                     if ui.button("Cancelar").clicked() || esc {
@@ -396,10 +441,13 @@ pub fn dialogs(wb: &mut Workbench, ctx: &egui::Context) {
                 });
             }
             Dialog::Confirm { title, detail, action, target } => {
-                ui.label(RichText::new(title.as_str()).strong());
+                ui.label(RichText::new(title.as_str()).font(style::semibold(15.0)).color(pal.fg));
+                ui.add_space(4.0);
                 ui.label(RichText::new(detail.as_str()).color(pal.desc));
-                ui.horizontal(|ui| {
-                    if ui.button("Apagar").clicked() || enter {
+                ui.add_space(12.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let del = ui.add(egui::Button::new(RichText::new("Apagar").color(egui::Color32::WHITE)).fill(pal.error).min_size(vec2(84.0, 30.0)));
+                    if del.clicked() || enter {
                         result = Some((action.clone(), target.clone(), String::new()));
                     }
                     if ui.button("Cancelar").clicked() || esc {
@@ -414,17 +462,19 @@ pub fn dialogs(wb: &mut Workbench, ctx: &egui::Context) {
                     .and_then(|g| g.tabs.get(*tab_index))
                     .and_then(|t| if let super::Tab::Doc(id) = t { wb.docs.get(id).map(|d| d.title()) } else { None })
                     .unwrap_or_default();
-                ui.label(RichText::new(format!("Salvar as alterações em {name}?")).strong());
+                ui.label(RichText::new(format!("Salvar as alterações em {name}?")).font(style::semibold(15.0)).color(pal.fg));
+                ui.add_space(4.0);
                 ui.label(RichText::new("Se não salvar, as alterações se perdem.").color(pal.desc));
-                ui.horizontal(|ui| {
-                    if ui.button("Salvar").clicked() || enter {
+                ui.add_space(12.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary(ui, &pal, "Salvar") || enter {
                         save_choice = Some(0);
-                    }
-                    if ui.button("Não salvar").clicked() {
-                        save_choice = Some(1);
                     }
                     if ui.button("Cancelar").clicked() || esc {
                         save_choice = Some(2);
+                    }
+                    if ui.button("Não salvar").clicked() {
+                        save_choice = Some(1);
                     }
                 });
             }
@@ -470,7 +520,7 @@ pub fn notifications(wb: &mut Workbench, ctx: &egui::Context) {
         return;
     }
     let screen = ctx.screen_rect();
-    let mut y = screen.max.y - style::STATUSBAR_HEIGHT - 10.0;
+    let mut y = screen.max.y - style::STATUSBAR_HEIGHT - style::GAP - 12.0;
     for i in live.into_iter().rev().take(3) {
         let n = &wb.notifications[i];
         let (icon, col) = match n.severity {
@@ -481,18 +531,21 @@ pub fn notifications(wb: &mut Workbench, ctx: &egui::Context) {
         let text = n.text.clone();
         let h = 56.0;
         y -= h + 6.0;
-        egui::Area::new(egui::Id::new(("toast", i))).fixed_pos(pos2(screen.max.x - 460.0, y)).order(egui::Order::Foreground).show(ctx, |ui| {
-            egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(style::RADIUS_POPOVER).inner_margin(12).show(
-                ui,
-                |ui| {
+        egui::Area::new(egui::Id::new(("toast", i))).fixed_pos(pos2(screen.max.x - 470.0, y)).order(egui::Order::Foreground).show(ctx, |ui| {
+            egui::Frame::NONE
+                .fill(pal.widget_bg)
+                .stroke(Stroke::new(1.0_f32, pal.card_border))
+                .corner_radius(style::RADIUS_POPOVER)
+                .shadow(ctx.style().visuals.popup_shadow)
+                .inner_margin(14)
+                .show(ui, |ui| {
                     ui.set_width(430.0);
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
                         icons::paint(ui.painter(), r, icon, col);
                         ui.add(egui::Label::new(RichText::new(text).color(pal.fg)).wrap());
                     });
-                },
-            );
+                });
         });
     }
 }
@@ -515,4 +568,9 @@ pub(super) fn paint_mark(p: &egui::Painter, r: Rect) {
         }
     }
     capsule(CURSOR[0], CURSOR[1], rgb(CYAN));
+}
+
+/// The filled accent button of a dialog.
+fn primary(ui: &mut egui::Ui, pal: &style::Palette, text: &str) -> bool {
+    ui.add(egui::Button::new(RichText::new(text).color(pal.button_fg)).fill(pal.button_bg).min_size(vec2(84.0, 30.0))).clicked()
 }

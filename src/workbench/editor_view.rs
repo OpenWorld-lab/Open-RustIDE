@@ -50,6 +50,7 @@ pub fn group_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize) {
     let tabs_rect = Rect::from_min_size(rect.min, vec2(rect.width(), style::TAB_HEIGHT));
     ui.painter().rect_filled(tabs_rect, 0.0, pal.tabs_bg);
     tabs_ui(wb, ui, gi, tabs_rect);
+    ui.painter().hline(tabs_rect.x_range(), tabs_rect.max.y - 0.5, Stroke::new(1.0_f32, pal.card_border));
     let tab = wb.groups[gi].active_tab().cloned();
     let mut body = Rect::from_min_max(pos2(rect.min.x, tabs_rect.max.y), rect.max);
     match tab {
@@ -85,7 +86,7 @@ fn tab_title(wb: &Workbench, t: &Tab) -> (String, bool, Color32) {
 fn tabs_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize, rect: Rect) {
     let pal = wb.pal.clone();
     let font = FontId::proportional(style::UI_FONT);
-    let mut x = rect.min.x;
+    let mut x = rect.min.x + 6.0;
     let mut close: Option<usize> = None;
     let mut activate: Option<usize> = None;
     let mut pin: Option<usize> = None;
@@ -98,21 +99,24 @@ fn tabs_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize, rect: Rect) {
         let active = wb.groups[gi].active == ti;
         let group_active = wb.active_group == gi;
         let galley = ui.painter().layout_no_wrap(title.clone(), font.clone(), pal.fg);
-        let w = (galley.size().x + 10.0 + 16.0 + 6.0 + 28.0).max(80.0);
+        let w = (galley.size().x + 30.0 + 30.0).max(90.0);
         if x + w > rect.max.x - actions_w {
             break;
         }
         let r = Rect::from_min_size(pos2(x, rect.min.y), vec2(w, rect.height()));
         let resp = ui.interact(r, egui::Id::new(("tab", gi, ti)), Sense::click_and_drag());
-        ui.painter().rect_filled(r, 0.0, if active { pal.tab_active_bg } else { pal.tab_inactive_bg });
-        if active && group_active {
-            ui.painter().hline(r.x_range(), r.min.y + 0.5, Stroke::new(1.0_f32, pal.tab_border_top));
+        // Tabs are pills: the active one raised, the others only on hover.
+        let pill = r.shrink2(vec2(2.0, 7.0));
+        if active {
+            let fill = if group_active { pal.tab_active_bg } else { pal.tab_active_bg.gamma_multiply(0.6) };
+            ui.painter().rect_filled(pill, style::RADIUS_BUTTON, fill);
+        } else if resp.hovered() {
+            ui.painter().rect_filled(pill, style::RADIUS_BUTTON, pal.list_hover.gamma_multiply(0.7));
         }
-        ui.painter().vline(r.max.x - 0.5, r.y_range(), Stroke::new(1.0_f32, pal.tabs_bg));
         // Language badge.
-        ui.painter().circle_filled(pos2(r.min.x + 16.0, r.center().y), 4.0, color);
+        ui.painter().circle_filled(pos2(r.min.x + 16.0, r.center().y), 3.5, color);
         let fg = if active { pal.tab_active_fg } else { pal.tab_inactive_fg };
-        let text_pos = pos2(r.min.x + 26.0, r.center().y - galley.size().y / 2.0);
+        let text_pos = pos2(r.min.x + 27.0, r.center().y - galley.size().y / 2.0);
         if is_preview {
             let mut job = egui::text::LayoutJob::simple_singleline(title, font.clone(), fg);
             job.sections[0].format.italics = true;
@@ -121,10 +125,10 @@ fn tabs_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize, rect: Rect) {
         } else {
             ui.painter().galley(text_pos, galley, fg);
         }
-        let cr = Rect::from_center_size(pos2(r.max.x - 16.0, r.center().y), vec2(20.0, 20.0));
+        let cr = Rect::from_center_size(pos2(r.max.x - 17.0, r.center().y), vec2(18.0, 18.0));
         let cresp = ui.interact(cr, egui::Id::new(("tab-close", gi, ti)), Sense::click());
         if cresp.hovered() {
-            ui.painter().rect_filled(cr, 4.0, pal.list_hover);
+            ui.painter().rect_filled(cr, 5.0, pal.surface);
         }
         if cresp.hovered() || (!dirty && (resp.hovered() || active)) {
             icons::paint(ui.painter(), cr.shrink(4.0), Icon::Close, fg);
@@ -176,21 +180,21 @@ fn tabs_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize, rect: Rect) {
         x += w;
     }
     // Group actions: split, close group.
-    let ar = Rect::from_min_size(pos2(rect.max.x - actions_w, rect.min.y), vec2(actions_w, rect.height()));
-    let b1 = Rect::from_center_size(pos2(ar.min.x + 14.0, ar.center().y), vec2(22.0, 22.0));
+    let ar = Rect::from_min_size(pos2(rect.max.x - actions_w - 6.0, rect.min.y), vec2(actions_w, rect.height()));
+    let b1 = Rect::from_center_size(pos2(ar.min.x + 14.0, ar.center().y), vec2(26.0, 26.0));
     let r1 = ui.interact(b1, egui::Id::new(("split", gi)), Sense::click()).on_hover_text("Dividir à direita (Ctrl+\\)");
     if r1.hovered() {
-        ui.painter().rect_filled(b1, 4.0, pal.list_hover);
+        ui.painter().rect_filled(b1, style::RADIUS_ROW, pal.surface);
     }
-    icons::paint(ui.painter(), b1.shrink(4.0), Icon::Split, pal.fg);
+    icons::paint(ui.painter(), b1.shrink(6.0), Icon::Split, pal.desc);
     if r1.clicked() {
         wb.active_group = gi;
         wb.actions.push(Action::Run("workbench.action.splitEditor".into(), None));
     }
-    let b2 = Rect::from_center_size(pos2(ar.min.x + 40.0, ar.center().y), vec2(22.0, 22.0));
+    let b2 = Rect::from_center_size(pos2(ar.min.x + 42.0, ar.center().y), vec2(26.0, 26.0));
     let r2 = ui.interact(b2, egui::Id::new(("closeall", gi)), Sense::click()).on_hover_text("Fechar tudo");
     if r2.hovered() {
-        ui.painter().rect_filled(b2, 4.0, pal.list_hover);
+        ui.painter().rect_filled(b2, style::RADIUS_ROW, pal.surface);
     }
     ui.painter().text(b2.center(), Align2::CENTER_CENTER, "⋯", FontId::proportional(14.0), pal.fg);
     if r2.clicked() {
@@ -1205,8 +1209,12 @@ fn find_widget(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, right: f32, id
                 if ui.add(egui::Button::new(arrow).frame(false)).on_hover_text("Mostrar substituir").clicked() {
                     wb.find.replace_visible = !wb.find.replace_visible;
                 }
-                let te =
-                    ui.add(egui::TextEdit::singleline(&mut wb.find.opts.query).hint_text("Localizar").desired_width(170.0).id(egui::Id::new("find-input")));
+                let te = ui.add(
+                    egui::TextEdit::singleline(&mut wb.find.opts.query)
+                        .hint_text(egui::RichText::new("Localizar").color(pal.desc))
+                        .desired_width(170.0)
+                        .id(egui::Id::new("find-input")),
+                );
                 if wb.find.focus_request {
                     te.request_focus();
                     wb.find.focus_request = false;
@@ -1256,7 +1264,7 @@ fn find_widget(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, right: f32, id
             if wb.find.replace_visible {
                 ui.horizontal(|ui| {
                     ui.add_space(18.0);
-                    ui.add(egui::TextEdit::singleline(&mut wb.find.replace).hint_text("Substituir").desired_width(170.0));
+                    ui.add(egui::TextEdit::singleline(&mut wb.find.replace).hint_text(egui::RichText::new("Substituir").color(pal.desc)).desired_width(170.0));
                     if ui.button("Substituir").clicked() {
                         replace_one = true;
                     }

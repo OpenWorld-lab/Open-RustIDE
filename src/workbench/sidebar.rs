@@ -90,32 +90,50 @@ impl SearchState {
     }
 }
 
+/// "CONTROLE DE VERSÃO" -> "Controle de versão".
+fn sentence(title: &str) -> String {
+    let lower = title.to_lowercase();
+    let mut c = lower.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
 fn header(ui: &mut egui::Ui, pal: &Palette, title: &str) -> Rect {
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 35.0), Sense::hover());
-    ui.painter().text(pos2(r.min.x + 20.0, r.center().y), Align2::LEFT_CENTER, title, FontId::proportional(11.0), pal.sidebar_fg);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::hover());
+    ui.painter().text(pos2(r.min.x + 16.0, r.center().y), Align2::LEFT_CENTER, sentence(title), style::semibold(13.5), pal.fg);
     r
 }
 
 fn header_button(ui: &mut egui::Ui, pal: &Palette, r: Rect, slot: usize, icon: Icon, tip: &str) -> bool {
-    let b = Rect::from_center_size(pos2(r.max.x - 18.0 - slot as f32 * 24.0, r.center().y), vec2(22.0, 22.0));
+    // Section buttons show while the pointer is over the section; view headers always.
+    if r.height() <= style::PANE_HEADER_HEIGHT + 0.5 && !ui.rect_contains_pointer(r) {
+        return false;
+    }
+    let b = Rect::from_center_size(pos2(r.max.x - 20.0 - slot as f32 * 26.0, r.center().y), vec2(24.0, 24.0));
     let resp = ui.interact(b, ui.id().with((tip, slot)), Sense::click()).on_hover_text(tip);
     if resp.hovered() {
-        ui.painter().rect_filled(b, 4.0, pal.list_hover);
+        ui.painter().rect_filled(b, style::RADIUS_ROW, pal.surface);
     }
-    icons::paint(ui.painter(), b.shrink(4.0), icon, pal.sidebar_fg);
+    icons::paint(ui.painter(), b.shrink(5.0), icon, if resp.hovered() { pal.fg } else { pal.desc });
     resp.clicked()
 }
 
 fn section(ui: &mut egui::Ui, pal: &Palette, title: &str, open: &mut bool) -> Rect {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::PANE_HEADER_HEIGHT), Sense::click());
-    ui.painter().rect_filled(r, 0.0, pal.sidebar_bg);
+    if resp.hovered() {
+        style::row_fill(ui.painter(), r, pal.list_hover);
+    }
     icons::paint(
         ui.painter(),
-        Rect::from_center_size(pos2(r.min.x + 10.0, r.center().y), vec2(14.0, 14.0)),
+        Rect::from_center_size(pos2(r.min.x + 18.0, r.center().y), vec2(12.0, 12.0)),
         if *open { Icon::ChevronDown } else { Icon::ChevronRight },
-        pal.sidebar_fg,
+        pal.desc,
     );
-    ui.painter().text(pos2(r.min.x + 20.0, r.center().y), Align2::LEFT_CENTER, title, FontId::proportional(11.0).clone(), pal.sidebar_fg);
+    // Leave room for the section's buttons, which appear on hover.
+    let room = r.width() - 34.0 - if ui.rect_contains_pointer(r) { 110.0 } else { 8.0 };
+    let mut job = egui::text::LayoutJob::single_section(title.to_string(), egui::TextFormat::simple(style::semibold(11.0), pal.desc));
+    job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(30.0));
+    let g = ui.painter().layout_job(job);
+    ui.painter().galley(pos2(r.min.x + 28.0, r.center().y - g.size().y / 2.0), g, pal.desc);
     if resp.clicked() {
         *open = !*open;
     }
@@ -126,19 +144,26 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
     let pal = wb.pal.clone();
     let resp = egui::SidePanel::left("sidebar")
         .resizable(true)
-        .default_width(wb.sidebar_width)
-        .width_range(170.0..=900.0)
-        .frame(egui::Frame::NONE.fill(pal.sidebar_bg))
+        .default_width(wb.sidebar_width.min((ctx.screen_rect().width() * 0.3).max(220.0)))
+        .width_range(200.0..=(ctx.screen_rect().width() * 0.5).max(240.0))
+        .frame(egui::Frame::NONE.fill(pal.base).inner_margin(egui::Margin { left: 0, right: style::GAP as i8, top: 0, bottom: style::GAP as i8 }))
         .show_separator_line(false)
         .show(ctx, |ui| {
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+            let card = ui.max_rect();
+            style::card_bg(ui.painter(), card, pal.sidebar_bg);
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(card).id_salt("sidebar-card"));
+            child.set_clip_rect(card);
+            child.spacing_mut().item_spacing = vec2(0.0, 0.0);
             match wb.view {
-                View::Explorer => explorer(wb, ui),
-                View::Search => search(wb, ui),
-                View::Scm => scm(wb, ui),
-                View::Debug => debug(wb, ui),
-                View::Extensions => extensions(wb, ui),
+                View::Explorer => explorer(wb, &mut child),
+                View::Search => search(wb, &mut child),
+                View::Scm => scm(wb, &mut child),
+                View::Debug => debug(wb, &mut child),
+                View::Extensions => extensions(wb, &mut child),
             }
+            style::card_finish(ui.painter(), card, pal.base, pal.card_border);
+            // The content lives in a child ui; claim the card so the panel keeps its width.
+            ui.expand_to_include_rect(card);
         });
     wb.sidebar_width = resp.response.rect.width();
     if resp.response.clicked() {
@@ -182,9 +207,9 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
                 let active = wb.active_group == gi && wb.groups[gi].active == ti;
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
                 if active {
-                    ui.painter().rect_filled(r, 0.0, pal.list_active);
+                    style::row_fill(ui.painter(), r, pal.list_active);
                 } else if resp.hovered() {
-                    ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                    style::row_fill(ui.painter(), r, pal.list_hover);
                 }
                 if dirty {
                     ui.painter().circle_filled(pos2(r.min.x + 14.0, r.center().y), 3.5, pal.sidebar_fg);
@@ -239,12 +264,12 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
             let selected = wb.explorer_selected.as_deref() == Some(path.as_path());
             let active_file = wb.active_doc_id().and_then(|id| wb.docs.get(&id)).and_then(|d| d.path.as_deref()) == Some(path.as_path());
             if selected || active_file {
-                ui.painter().rect_filled(r, 0.0, pal.list_active);
+                style::row_fill(ui.painter(), r, pal.list_active);
                 if selected && wb.focus == Focus::Other {
                     ui.painter().rect_stroke(r.shrink(0.5), 0.0, Stroke::new(1.0_f32, pal.focus), egui::StrokeKind::Inside);
                 }
             } else if resp.hovered() {
-                ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                style::row_fill(ui.painter(), r, pal.list_hover);
             }
             let x = r.min.x + 8.0 + depth as f32 * 8.0;
             // Indent guides.
@@ -367,7 +392,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
 pub fn primary_button(ui: &mut egui::Ui, pal: &Palette, text: &str) -> bool {
     let b = egui::Button::new(RichText::new(text).color(pal.button_fg))
         .fill(pal.button_bg)
-        .min_size(vec2(ui.available_width().min(260.0), 30.0))
+        .min_size(vec2(ui.available_width(), 32.0))
         .corner_radius(style::RADIUS_BUTTON);
     ui.add(b).clicked()
 }
@@ -388,6 +413,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
     }
     egui::Frame::NONE.inner_margin(egui::Margin { left: 8, right: 12, top: 0, bottom: 6 }).show(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        ui.spacing_mut().button_padding = vec2(4.0, 2.0);
         ui.horizontal(|ui| {
             let arrow = if wb.search.show_replace { "⌄" } else { "›" };
             if ui.add(egui::Button::new(arrow).frame(false)).on_hover_text("Mostrar substituir").clicked() {
@@ -397,8 +423,8 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
                 ui.horizontal(|ui| {
                     let te = ui.add(
                         egui::TextEdit::singleline(&mut wb.search.query.pattern)
-                            .hint_text("Buscar")
-                            .desired_width(ui.available_width() - 84.0)
+                            .hint_text(egui::RichText::new("Buscar").color(pal.desc))
+                            .desired_width((ui.available_width() - 3.0 * 30.0).max(60.0))
                             .id(egui::Id::new("search-input")),
                     );
                     if wb.search.focus_request {
@@ -414,8 +440,8 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
                         if ui
                             .add(
                                 egui::Button::new(RichText::new(label).size(11.0))
-                                    .fill(if *on { pal.button_bg.gamma_multiply(0.6) } else { Color32::TRANSPARENT })
-                                    .min_size(vec2(24.0, 20.0)),
+                                    .fill(if *on { pal.accent_subtle } else { Color32::TRANSPARENT })
+                                    .min_size(vec2(26.0, 24.0)),
                             )
                             .on_hover_text(tip)
                             .clicked()
@@ -426,7 +452,11 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
                 });
                 if wb.search.show_replace {
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut wb.search.replace).hint_text("Substituir").desired_width(ui.available_width() - 30.0));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut wb.search.replace)
+                                .hint_text(egui::RichText::new("Substituir").color(pal.desc))
+                                .desired_width(ui.available_width() - 30.0),
+                        );
                         if ui.add(egui::Button::new("⇄").min_size(vec2(24.0, 20.0))).on_hover_text("Substituir tudo").clicked() {
                             wb.actions.push(Action::Run("search.action.replaceAll".into(), None));
                         }
@@ -439,9 +469,17 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
         }
         if wb.search.show_details {
             ui.label(RichText::new("arquivos a incluir").size(11.5).color(pal.desc));
-            ui.add(egui::TextEdit::singleline(&mut wb.search.query.include).hint_text("e.g. *.ts, src/**/include").desired_width(f32::INFINITY));
+            ui.add(
+                egui::TextEdit::singleline(&mut wb.search.query.include)
+                    .hint_text(egui::RichText::new("e.g. *.ts, src/**/include").color(pal.desc))
+                    .desired_width(f32::INFINITY),
+            );
             ui.label(RichText::new("arquivos a ignorar").size(11.5).color(pal.desc));
-            ui.add(egui::TextEdit::singleline(&mut wb.search.query.exclude).hint_text("e.g. *.ts, src/**/exclude").desired_width(f32::INFINITY));
+            ui.add(
+                egui::TextEdit::singleline(&mut wb.search.query.exclude)
+                    .hint_text(egui::RichText::new("e.g. *.ts, src/**/exclude").color(pal.desc))
+                    .desired_width(f32::INFINITY),
+            );
         }
     });
     // Search as you type (VS Code `search.searchOnType`, debounced).
@@ -483,7 +521,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
             let collapsed = wb.search.collapsed.contains(&f.path);
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
             if resp.hovered() {
-                ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                style::row_fill(ui.painter(), r, pal.list_hover);
             }
             icons::paint(
                 ui.painter(),
@@ -497,8 +535,8 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
             let dir = f.path.parent().and_then(|p| p.strip_prefix(&root).ok()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
             ui.painter().text(pos2(nr.max.x + 6.0, r.center().y), Align2::LEFT_CENTER, &dir, FontId::proportional(12.0), pal.desc);
             let badge = Rect::from_center_size(pos2(r.max.x - 18.0, r.center().y), vec2(22.0, 16.0));
-            ui.painter().rect_filled(badge, 8.0, pal.badge_bg);
-            ui.painter().text(badge.center(), Align2::CENTER_CENTER, f.matches.len().to_string(), FontId::proportional(11.0), pal.badge_fg);
+            ui.painter().rect_filled(badge, 8.0, pal.surface);
+            ui.painter().text(badge.center(), Align2::CENTER_CENTER, f.matches.len().to_string(), style::semibold(10.5), pal.fg);
             if wb.search.show_replace && resp.hovered() {
                 let b = Rect::from_center_size(pos2(r.max.x - 44.0, r.center().y), vec2(20.0, 20.0));
                 if ui.interact(b, egui::Id::new(("replace-file", &f.path)), Sense::click()).on_hover_text("Substituir tudo no arquivo").clicked() {
@@ -515,7 +553,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
             for m in &f.matches {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
                 if resp.hovered() {
-                    ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                    style::row_fill(ui.painter(), r, pal.list_hover);
                 }
                 // Show some context before the match, like VS Code's preview.
                 let chars: Vec<char> = m.text.chars().collect();
@@ -613,13 +651,19 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
     if header_button(ui, &pal, h, 2, Icon::Check, "Commit (Ctrl+Enter)") {
         wb.actions.push(Action::Run("git.commit".into(), None));
     }
-    egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 12, top: 2, bottom: 6 }).show(ui, |ui| {
-        ui.spacing_mut().item_spacing = vec2(0.0, 6.0);
-        let hint = format!("Mensagem (Ctrl+Enter faz o commit em '{}')", wb.scm.status.branch);
-        let te = ui.add(egui::TextEdit::multiline(&mut wb.scm.message).hint_text(hint).desired_rows(1).desired_width(f32::INFINITY));
+    egui::Frame::NONE.inner_margin(egui::Margin { left: 14, right: 14, top: 2, bottom: 10 }).show(ui, |ui| {
+        ui.spacing_mut().item_spacing = vec2(0.0, 8.0);
+        let hint = format!("Mensagem do commit em {}", wb.scm.status.branch);
+        let te = ui.add(
+            egui::TextEdit::multiline(&mut wb.scm.message)
+                .hint_text(RichText::new(hint).color(pal.desc))
+                .margin(vec2(10.0, 7.0))
+                .desired_rows(2)
+                .desired_width(f32::INFINITY),
+        );
         wb.scm.input_focused = te.has_focus();
         let n = wb.scm.status.staged.len();
-        let label = if n > 0 { "✓ Fazer commit".to_string() } else { "✓ Commit de tudo".to_string() };
+        let label = if n > 0 { format!("Fazer commit de {n}") } else { "Fazer commit de tudo".to_string() };
         if primary_button(ui, &pal, &label) {
             wb.actions.push(Action::Run("git.commit".into(), None));
         }
@@ -658,7 +702,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
             for c in &list {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
                 if resp.hovered() {
-                    ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                    style::row_fill(ui.painter(), r, pal.list_hover);
                 }
                 let name = c.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let col = match c.status {
@@ -718,7 +762,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
             for (i, c) in wb.scm.log.clone().iter().enumerate() {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::hover());
                 if resp.hovered() {
-                    ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                    style::row_fill(ui.painter(), r, pal.list_hover);
                 }
                 let x = r.min.x + 20.0;
                 if i + 1 < wb.scm.log.len() {
@@ -826,9 +870,9 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
         for (i, f) in frames.iter().enumerate() {
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
             if i == wb.debug.current_frame {
-                ui.painter().rect_filled(r, 0.0, pal.list_active);
+                style::row_fill(ui.painter(), r, pal.list_active);
             } else if resp.hovered() {
-                ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                style::row_fill(ui.painter(), r, pal.list_hover);
             }
             ui.painter().text(pos2(r.min.x + 20.0, r.center().y), Align2::LEFT_CENTER, &f.name, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
             let loc = f.path.as_ref().and_then(|p| p.file_name()).map(|n| format!("{}:{}", n.to_string_lossy(), f.line + 1)).unwrap_or_default();
@@ -846,7 +890,7 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
         for (p, l) in bps {
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
             if resp.hovered() {
-                ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                style::row_fill(ui.painter(), r, pal.list_hover);
             }
             let verified = wb.debug.verified.get(&p).map(|v| v.iter().any(|(vl, ok)| *vl == l && *ok)).unwrap_or(!wb.debug.active());
             ui.painter().circle_filled(pos2(r.min.x + 22.0, r.center().y), 4.5, if verified { pal.breakpoint } else { pal.desc });
@@ -867,7 +911,7 @@ fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, re
     let expanded = wb.debug.expanded.contains(&reference) || depth == 0;
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(r, 0.0, pal.list_hover);
+        style::row_fill(ui.painter(), r, pal.list_hover);
     }
     let x = r.min.x + 8.0 + depth as f32 * 12.0;
     icons::paint(
@@ -917,7 +961,7 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
         wb.extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
     }
     egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 12, top: 0, bottom: 6 }).show(ui, |ui| {
-        ui.add(egui::TextEdit::singleline(&mut wb.ext_query).hint_text("Buscar extensões").desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::singleline(&mut wb.ext_query).hint_text(egui::RichText::new("Buscar extensões").color(pal.desc)).desired_width(f32::INFINITY));
     });
     let q = wb.ext_query.to_lowercase();
     let list: Vec<rustide_extensions::Extension> = wb
@@ -950,9 +994,9 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 62.0), Sense::click());
             let selected = wb.selected_extension.as_deref() == Some(e.id.as_str());
             if selected {
-                ui.painter().rect_filled(r, 0.0, pal.list_active);
+                style::row_fill(ui.painter(), r, pal.list_active);
             } else if resp.hovered() {
-                ui.painter().rect_filled(r, 0.0, pal.list_hover);
+                style::row_fill(ui.painter(), r, pal.list_hover);
             }
             let icon = Rect::from_min_size(pos2(r.min.x + 12.0, r.min.y + 11.0), vec2(40.0, 40.0));
             let hue = e.id.bytes().fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32));

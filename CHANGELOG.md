@@ -9,7 +9,14 @@
 - `--screenshot` ganhou `--size LARGURAxALTURA` e `--scene` (editor, boas-vindas, busca, git, paleta, configuracoes, claro). A janela abre fora da tela.
 - `OPEN_RUSTIDE_DATA_DIR` troca a pasta de dados, para prints e testes não usarem o perfil de ninguém.
 - Corrigido: a fonte da interface não carregava no Windows.
-
+- Visual refeito do zero. A barra lateral, os editores e o painel agora são cartões de cantos arredondados sobre um fundo mais escuro, com 6 px de respiro entre eles.
+- Abas, itens da barra de atividades e abas do painel viram pílulas. O item ativo ganha o azul da marca.
+- Barra de título com uma caixa central "Buscar arquivos e comandos" que abre a paleta. Atalhos aparecem como teclinhas em todo lugar.
+- Paleta de comandos maior, com campo de busca próprio, linhas de 32 px e as letras encontradas em destaque.
+- Configurações numa coluna centralizada: um cartão por opção, com o nome em português, a chave técnica embaixo e o controle à direita.
+- Diálogos e avisos com cantos, sombra e botão principal azul. Apagar fica em vermelho.
+- Textos de dica dos campos em cinza, para não parecerem texto digitado.
+- A barra lateral se ajusta a janelas estreitas e a busca não transborda mais.
 ## Ciclo 1 — Fundação
 
 - O projeto agora se chama **Open RustIDE** e tem logo própria da família Open World: colchetes de código com um cursor ciano.
