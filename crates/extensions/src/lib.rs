@@ -7,7 +7,7 @@
 
 pub mod theme;
 
-use ferrite_config::jsonc;
+use rustide_config::jsonc;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -148,10 +148,10 @@ pub fn scan(dirs: &[(PathBuf, bool)]) -> Vec<Extension> {
     out
 }
 
-/// Folders Ferrite scans: its own, and the user's existing VS Code extensions so their
+/// Folders Open RustIDE scans: its own, and the user's existing VS Code extensions so their
 /// themes and languages carry over.
 pub fn default_dirs() -> Vec<(PathBuf, bool)> {
-    let mut v = vec![(ferrite_config::paths::extensions_dir(), false)];
+    let mut v = vec![(rustide_config::paths::extensions_dir(), false)];
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
     v.push((home.join(".vscode").join("extensions"), false));
     v
@@ -162,7 +162,7 @@ mod tests {
     use super::*;
     #[test]
     fn manifest() {
-        let dir = std::env::temp_dir().join(format!("ferrite-ext-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustide-ext-test-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         std::fs::write(dir.join("package.json"), r#"{"name":"t","publisher":"p","displayName":"%dn%","contributes":{"themes":[{"label":"T","uiTheme":"vs-dark","path":"./t.json"}],"languages":[{"id":"x","extensions":[".x"],"configuration":"./lc.json"}]}}"#).unwrap();
         std::fs::write(dir.join("package.nls.json"), r#"{"dn":"Display"}"#).unwrap();

@@ -1,5 +1,5 @@
 [package]
-name = "ferrite-files"
+name = "rustide-files"
 description = "File service: explorer tree, globs, watcher, text search, quick-open matching, file operations."
 edition.workspace = true
 version.workspace = true

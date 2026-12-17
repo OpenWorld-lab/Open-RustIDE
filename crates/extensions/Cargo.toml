@@ -1,5 +1,5 @@
 [package]
-name = "ferrite-extensions"
+name = "rustide-extensions"
 description = "Extension manifests (package.json contributions), color themes and language configurations."
 edition.workspace = true
 version.workspace = true
@@ -7,4 +7,4 @@ license.workspace = true
 
 [dependencies]
 serde_json.workspace = true
-ferrite-config.workspace = true
+rustide-config.workspace = true

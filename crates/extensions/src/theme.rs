@@ -1,9 +1,9 @@
 //! Color themes in VS Code's format: `colors` (workbench color ids), `tokenColors`
 //! (TextMate scope rules) and `include` (a base theme file, merged under this one).
-//! Ferrite ships its own two defaults built from a small palette; any VS Code theme file
+//! Open RustIDE ships its own two defaults built from a small palette; any VS Code theme file
 //! from an installed extension loads through the same code.
 
-use ferrite_config::jsonc;
+use rustide_config::jsonc;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -128,7 +128,7 @@ impl Theme {
     }
 
     /// Default dark theme. Workbench colors follow the values VS Code 1.151's default dark
-    /// theme uses for these ids (see MECHANICS.md); token colors are Ferrite's palette.
+    /// theme uses for these ids (see MECHANICS.md); token colors are Open RustIDE's palette.
     pub fn default_dark() -> Theme {
         Theme::from_palette(
             "Dark 2026",

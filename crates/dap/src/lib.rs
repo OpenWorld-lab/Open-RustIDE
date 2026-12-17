@@ -4,7 +4,7 @@
 //! `setExceptionBreakpoints` -> `configurationDone`.
 #![forbid(unsafe_code)]
 
-use ferrite_rpc::{Incoming, Process};
+use rustide_rpc::{Incoming, Process};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -84,11 +84,11 @@ impl DapClient {
             breakpoints,
             capabilities: Value::Null,
         };
-        let adapter_id = c.launch["type"].as_str().unwrap_or("ferrite").to_string();
+        let adapter_id = c.launch["type"].as_str().unwrap_or("open-rustide").to_string();
         c.request(
             "initialize",
             json!({
-                "clientID": "ferrite", "clientName": "Ferrite", "adapterID": adapter_id,
+                "clientID": "open-rustide", "clientName": "Open RustIDE", "adapterID": adapter_id,
                 "pathFormat": "path", "linesStartAt1": true, "columnsStartAt1": true,
                 "supportsVariableType": true, "supportsRunInTerminalRequest": false, "locale": "en"
             }),

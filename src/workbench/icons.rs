@@ -1,4 +1,4 @@
-//! Small vector icons drawn with the painter (Ferrite's own shapes; no icon font is copied).
+//! Small vector icons drawn with the painter (Open RustIDE's own shapes; no icon font is copied).
 
 use eframe::egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 

@@ -135,7 +135,7 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
             let resp = ui.interact(cc, egui::Id::new("command-center"), Sense::click());
             ui.painter().rect(cc, 6.0, if resp.hovered() { pal.list_hover } else { pal.input_bg.gamma_multiply(0.6) }, Stroke::new(1.0_f32, pal.widget_border), egui::StrokeKind::Inside);
             icons::paint(ui.painter(), Rect::from_center_size(pos2(cc.min.x + 16.0, cc.center().y), vec2(14.0, 14.0)), Icon::Search, pal.desc);
-            let name = wb.folder.as_ref().and_then(|f| f.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Ferrite".into());
+            let name = wb.folder.as_ref().and_then(|f| f.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Open RustIDE".into());
             ui.painter().text(cc.center(), Align2::CENTER_CENTER, name, FontId::proportional(12.5), pal.title_fg);
             if resp.clicked() {
                 wb.actions.push(Action::Run("workbench.action.quickOpen".into(), None));
@@ -253,8 +253,8 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
             item(ui, &mut x, false, format!("⎇ {}{}", st.branch, sync), "Checkout Branch/Tag...", Some("git.checkout"));
         }
         let (e, w) = wb.problems.values().flatten().fold((0, 0), |(e, w), d| match d.severity {
-            ferrite_lsp::Severity::Error => (e + 1, w),
-            ferrite_lsp::Severity::Warning => (e, w + 1),
+            rustide_lsp::Severity::Error => (e + 1, w),
+            rustide_lsp::Severity::Warning => (e, w + 1),
             _ => (e, w),
         });
         item(ui, &mut x, false, format!("⊗ {e}  ⚠ {w}"), "No Problems", Some("workbench.actions.view.problems"));
@@ -310,7 +310,7 @@ pub fn dialogs(wb: &mut Workbench, ctx: &egui::Context) {
                 ui.label(RichText::new(title.as_str()).strong());
                 let te = ui.add(egui::TextEdit::singleline(value).desired_width(f32::INFINITY));
                 te.request_focus();
-                if let Err(e) = ferrite_files::ops::validate_name(value) {
+                if let Err(e) = rustide_files::ops::validate_name(value) {
                     if !value.is_empty() {
                         ui.label(RichText::new(e).color(pal.error).size(12.0));
                     }

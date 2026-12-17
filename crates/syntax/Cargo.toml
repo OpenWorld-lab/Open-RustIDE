@@ -1,5 +1,5 @@
 [package]
-name = "ferrite-syntax"
+name = "rustide-syntax"
 description = "Incremental line tokenizer producing TextMate-style scopes for highlighting."
 edition.workspace = true
 version.workspace = true

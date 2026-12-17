@@ -3,7 +3,7 @@
 
 use super::{Action, Workbench};
 use eframe::egui::{self, pos2, vec2, Align2, FontId, Key, Rect, Sense, Stroke};
-use ferrite_text::Position;
+use rustide_text::Position;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
@@ -70,8 +70,8 @@ impl Workbench {
         if self.quick.as_ref().unwrap().files.is_none() {
             let files = match &self.folder {
                 Some(f) => {
-                    let ex = ferrite_files::glob::GlobSet::from_map(&self.settings.get("files.exclude")).merge(ferrite_files::glob::GlobSet::from_map(&self.settings.get("search.exclude"))).merge(ferrite_files::search::gitignore(f));
-                    ferrite_files::search::list_files(f, &ex, 50_000)
+                    let ex = rustide_files::glob::GlobSet::from_map(&self.settings.get("files.exclude")).merge(rustide_files::glob::GlobSet::from_map(&self.settings.get("search.exclude"))).merge(rustide_files::search::gitignore(f));
+                    rustide_files::search::list_files(f, &ex, 50_000)
                 }
                 None => Vec::new(),
             };
@@ -95,7 +95,7 @@ impl Workbench {
             .iter()
             .filter_map(|p| {
                 let r = rel(&root, p);
-                let (s, pos) = ferrite_files::fuzzy::score(text.trim(), &r)?;
+                let (s, pos) = rustide_files::fuzzy::score(text.trim(), &r)?;
                 let name = p.file_name()?.to_string_lossy().into_owned();
                 let off = r.chars().count() - name.chars().count();
                 let hl = pos.into_iter().filter(|&i| i >= off).map(|i| i - off).collect();
@@ -115,7 +115,7 @@ fn rank(items: Vec<(String, String, Action)>, q: &str) -> Vec<(String, String, V
     let mut v: Vec<(i32, usize, String, String, Vec<usize>, Action)> = items
         .into_iter()
         .enumerate()
-        .filter_map(|(i, (l, d, a))| ferrite_files::fuzzy::score(q, &l).map(|(s, p)| (s, i, l, d, p, a)))
+        .filter_map(|(i, (l, d, a))| rustide_files::fuzzy::score(q, &l).map(|(s, p)| (s, i, l, d, p, a)))
         .collect();
     if !q.is_empty() {
         v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));

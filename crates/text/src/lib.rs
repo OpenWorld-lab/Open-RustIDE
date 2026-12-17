@@ -1,4 +1,4 @@
-//! Ferrite text core.
+//! Open RustIDE text core.
 //!
 //! The model follows the shape of VS Code's `src/vs/editor/common/model`:
 //! a piece table over an immutable original buffer and an append-only added buffer

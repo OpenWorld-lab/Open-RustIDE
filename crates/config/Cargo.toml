@@ -1,5 +1,5 @@
 [package]
-name = "ferrite-config"
+name = "rustide-config"
 description = "Settings (JSON with comments, layers, language overrides) and keybindings."
 edition.workspace = true
 version.workspace = true

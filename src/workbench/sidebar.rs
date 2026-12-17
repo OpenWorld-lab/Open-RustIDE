@@ -5,8 +5,8 @@ use super::icons::{self, Icon};
 use super::style::{self, Palette};
 use super::{Action, Dialog, Focus, Severity, View, Workbench};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke};
-use ferrite_files::search::{FileMatches, SearchQuery};
-use ferrite_text::Position;
+use rustide_files::search::{FileMatches, SearchQuery};
+use rustide_text::Position;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
@@ -34,7 +34,7 @@ enum SearchMsg {
 }
 
 impl SearchState {
-    pub fn start(&mut self, root: PathBuf, exclude: ferrite_files::glob::GlobSet) {
+    pub fn start(&mut self, root: PathBuf, exclude: rustide_files::glob::GlobSet) {
         if let Some(c) = &self.cancel {
             c.store(true, Ordering::Relaxed);
         }
@@ -52,7 +52,7 @@ impl SearchState {
             .name("search".into())
             .spawn(move || {
                 let tx2 = tx.clone();
-                let (f, n, hit) = ferrite_files::search::search(&root, &q, &exclude, c2, move |fm| {
+                let (f, n, hit) = rustide_files::search::search(&root, &q, &exclude, c2, move |fm| {
                     let _ = tx2.send(SearchMsg::File(fm));
                 });
                 let _ = tx.send(SearchMsg::Done(f, n, hit));
@@ -197,7 +197,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
     let r = section(ui, &pal, &folder_name, &mut open);
     if header_button(ui, &pal, r, 0, Icon::Collapse, "Collapse Folders in Explorer") {
         if let Some(t) = &mut wb.tree {
-            fn collapse(n: &mut ferrite_files::tree::Node) {
+            fn collapse(n: &mut rustide_files::tree::Node) {
                 n.expanded = false;
                 if let Some(c) = &mut n.children {
                     c.iter_mut().for_each(collapse);
@@ -249,14 +249,14 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
             }
             let status = wb.scm.status_of(&path);
             let col = match status {
-                Some(ferrite_git::Status::Modified) | Some(ferrite_git::Status::Renamed) | Some(ferrite_git::Status::TypeChanged) => pal.git_modified,
-                Some(ferrite_git::Status::Untracked) => pal.git_untracked,
-                Some(ferrite_git::Status::Added) => pal.git_added,
-                Some(ferrite_git::Status::Deleted) | Some(ferrite_git::Status::Conflict) => pal.git_deleted,
+                Some(rustide_git::Status::Modified) | Some(rustide_git::Status::Renamed) | Some(rustide_git::Status::TypeChanged) => pal.git_modified,
+                Some(rustide_git::Status::Untracked) => pal.git_untracked,
+                Some(rustide_git::Status::Added) => pal.git_added,
+                Some(rustide_git::Status::Deleted) | Some(rustide_git::Status::Conflict) => pal.git_deleted,
                 _ if is_dir && wb.scm.folder_dirty(&path) => pal.git_modified.gamma_multiply(0.85),
                 _ => pal.sidebar_fg,
             };
-            let diag = wb.problems.get(&path).map(|v| v.iter().any(|d| d.severity == ferrite_lsp::Severity::Error)).unwrap_or(false);
+            let diag = wb.problems.get(&path).map(|v| v.iter().any(|d| d.severity == rustide_lsp::Severity::Error)).unwrap_or(false);
             let col = if diag { pal.error } else { col };
             ui.painter().text(pos2(x + if is_dir { 18.0 } else { 34.0 }, r.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(style::UI_FONT), col);
             if let Some(s) = status {
@@ -408,9 +408,9 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
         wb.search.last_key = key;
         if let Some(root) = wb.folder.clone() {
             wb.search.query.max_results = wb.settings.get("search.maxResults").as_u64().unwrap_or(20_000) as usize;
-            let mut ex = ferrite_files::glob::GlobSet::from_map(&wb.settings.get("files.exclude")).merge(ferrite_files::glob::GlobSet::from_map(&wb.settings.get("search.exclude")));
+            let mut ex = rustide_files::glob::GlobSet::from_map(&wb.settings.get("files.exclude")).merge(rustide_files::glob::GlobSet::from_map(&wb.settings.get("search.exclude")));
             if wb.settings.bool("search.useIgnoreFiles", true) {
-                ex = ex.merge(ferrite_files::search::gitignore(&root));
+                ex = ex.merge(rustide_files::search::gitignore(&root));
             }
             wb.search.start(root, ex);
         }
@@ -511,12 +511,12 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
         let end = wb.search.results.iter().find(|f| f.path == p).and_then(|f| f.matches.iter().find(|m| m.line == l && m.start_col == c)).map(|m| m.end_col).unwrap_or(c);
         wb.open_path(&p, Some(Position::new(l, c)), true);
         if let Some(d) = wb.active_doc() {
-            d.ed.selections = vec![ferrite_text::Selection::new(Position::new(l, c), Position::new(l, end))];
+            d.ed.selections = vec![rustide_text::Selection::new(Position::new(l, c), Position::new(l, end))];
             d.reveal = true;
         }
     }
     if let Some(p) = replace_file {
-        match ferrite_files::search::replace_in_file(&p, &wb.search.query, &wb.search.replace) {
+        match rustide_files::search::replace_in_file(&p, &wb.search.query, &wb.search.replace) {
             Ok(n) => wb.status(&format!("Replaced {n} occurrences in {}", p.display())),
             Err(e) => wb.notify(Severity::Error, &e.to_string()),
         }
@@ -538,7 +538,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
                 if primary_button(ui, &pal, "Open Folder") {
                     wb.actions.push(Action::Run("workbench.action.files.openFolder".into(), None));
                 }
-            } else if ferrite_rpc::which("git").is_none() {
+            } else if rustide_rpc::which("git").is_none() {
                 ui.label(RichText::new("Git was not found. Install it or set \"git.path\".").color(pal.sidebar_fg));
             } else {
                 ui.label(RichText::new("The folder currently open doesn't have a Git repository.").color(pal.sidebar_fg));
@@ -607,12 +607,12 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
                 }
                 let name = c.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let col = match c.status {
-                    ferrite_git::Status::Untracked | ferrite_git::Status::Added => pal.git_untracked,
-                    ferrite_git::Status::Deleted | ferrite_git::Status::Conflict => pal.git_deleted,
+                    rustide_git::Status::Untracked | rustide_git::Status::Added => pal.git_untracked,
+                    rustide_git::Status::Deleted | rustide_git::Status::Conflict => pal.git_deleted,
                     _ => pal.git_modified,
                 };
                 ui.painter().circle_filled(pos2(r.min.x + 30.0, r.center().y), 3.5, icons::file_color(&name));
-                let nr = ui.painter().text(pos2(r.min.x + 40.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(style::UI_FONT), if c.status == ferrite_git::Status::Deleted { pal.desc } else { col });
+                let nr = ui.painter().text(pos2(r.min.x + 40.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(style::UI_FONT), if c.status == rustide_git::Status::Deleted { pal.desc } else { col });
                 let dir = c.path.parent().and_then(|p| p.strip_prefix(&root).ok()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
                 ui.painter().text(pos2(nr.max.x + 6.0, r.center().y), Align2::LEFT_CENTER, dir, FontId::proportional(12.0), pal.desc);
                 ui.painter().text(pos2(r.max.x - 12.0, r.center().y), Align2::RIGHT_CENTER, c.status.letter(), FontId::proportional(12.0), col);
@@ -634,7 +634,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
                         btn(ui, Icon::Discard, "Discard Changes", "git.clean");
                     }
                 }
-                if resp.clicked() && c.status != ferrite_git::Status::Deleted {
+                if resp.clicked() && c.status != rustide_git::Status::Deleted {
                     wb.actions.push(Action::Open { path: c.path.clone(), pos: None, preview: true });
                 }
                 resp.context_menu(|ui| {
@@ -830,13 +830,13 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
     let h = header(ui, &pal, "EXTENSIONS");
     if header_button(ui, &pal, h, 0, Icon::Refresh, "Refresh") {
-        wb.extensions = ferrite_extensions::scan(&ferrite_extensions::default_dirs());
+        wb.extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
     }
     egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 12, top: 0, bottom: 6 }).show(ui, |ui| {
         ui.add(egui::TextEdit::singleline(&mut wb.ext_query).hint_text("Search Extensions").desired_width(f32::INFINITY));
     });
     let q = wb.ext_query.to_lowercase();
-    let list: Vec<ferrite_extensions::Extension> = wb.extensions.iter().filter(|e| q.is_empty() || e.display_name.to_lowercase().contains(&q) || e.id.to_lowercase().contains(&q) || e.description.to_lowercase().contains(&q)).cloned().collect();
+    let list: Vec<rustide_extensions::Extension> = wb.extensions.iter().filter(|e| q.is_empty() || e.display_name.to_lowercase().contains(&q) || e.id.to_lowercase().contains(&q) || e.description.to_lowercase().contains(&q)).cloned().collect();
     let mut open = true;
     section(ui, &pal, &format!("INSTALLED  ({})", list.len()), &mut open);
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -844,7 +844,7 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.add_space(16.0);
-                ui.add(egui::Label::new(RichText::new(format!("No extensions found. Put extension folders in {} (VS Code extensions in ~/.vscode/extensions are read too).", ferrite_config::paths::extensions_dir().display())).color(pal.desc).size(12.0)).wrap());
+                ui.add(egui::Label::new(RichText::new(format!("No extensions found. Put extension folders in {} (VS Code extensions in ~/.vscode/extensions are read too).", rustide_config::paths::extensions_dir().display())).color(pal.desc).size(12.0)).wrap());
             });
         }
         for e in list {

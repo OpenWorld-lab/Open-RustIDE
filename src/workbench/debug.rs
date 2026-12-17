@@ -2,9 +2,9 @@
 //! views' data (VS Code `debugService.ts`, `debugModel.ts`, `debugConfigurationManager`).
 
 use super::{Action, PanelView, Severity, Workbench};
-use ferrite_config::jsonc;
-use ferrite_dap::{DapClient, DapEvent, Scope, StackFrame, State, Variable};
-use ferrite_text::Position;
+use rustide_config::jsonc;
+use rustide_dap::{DapClient, DapEvent, Scope, StackFrame, State, Variable};
+use rustide_text::Position;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -139,19 +139,19 @@ impl Workbench {
             self.notify(Severity::Info, "No launch configuration. Use 'create a launch.json file' in the Run and Debug view.");
             return;
         };
-        let cfg = ferrite_dap::substitute(&cfg, &folder, file.as_deref());
+        let cfg = rustide_dap::substitute(&cfg, &folder, file.as_deref());
         let ty = cfg["type"].as_str().unwrap_or("").to_string();
         let adapters = self.settings.get("debug.adapters");
         let mut cmd: Vec<String> = adapters.get(&ty).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
-        if ty == "lldb" && !cmd.is_empty() && ferrite_rpc::which(&cmd[0]).is_none() {
+        if ty == "lldb" && !cmd.is_empty() && rustide_rpc::which(&cmd[0]).is_none() {
             for alt in ["lldb-dap", "lldb-vscode", "codelldb"] {
-                if ferrite_rpc::which(alt).is_some() {
+                if rustide_rpc::which(alt).is_some() {
                     cmd = vec![alt.to_string()];
                     break;
                 }
             }
         }
-        if cmd.is_empty() || (ferrite_rpc::which(&cmd[0]).is_none() && !Path::new(&cmd[0]).exists()) {
+        if cmd.is_empty() || (rustide_rpc::which(&cmd[0]).is_none() && !Path::new(&cmd[0]).exists()) {
             let msg = format!("No debug adapter for type '{ty}'. Install one (for example lldb-dap or debugpy) and set it in \"debug.adapters\".");
             self.debug.launch_error = Some(msg.clone());
             self.debug.console.push(("stderr".into(), msg.clone() + "\n"));

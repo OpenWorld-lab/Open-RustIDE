@@ -66,7 +66,7 @@ pub fn apply(op: &FileOp) -> std::io::Result<Option<FileOp>> {
 
 /// Writes a file atomically-ish: write a sibling temp file, then rename over the target.
 pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension(format!("{}.ferrite-tmp", path.extension().and_then(|e| e.to_str()).unwrap_or("")));
+    let tmp = path.with_extension(format!("{}.rustide-tmp", path.extension().and_then(|e| e.to_str()).unwrap_or("")));
     std::fs::write(&tmp, data)?;
     match std::fs::rename(&tmp, path) {
         Ok(()) => Ok(()),

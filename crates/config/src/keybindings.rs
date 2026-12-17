@@ -91,7 +91,7 @@ pub fn eval_when(expr: &str, ctx: &dyn Fn(&str) -> Option<String>) -> bool {
     })
 }
 
-/// VS Code's default Windows/Linux bindings for the commands Ferrite implements
+/// VS Code's default Windows/Linux bindings for the commands Open RustIDE implements
 /// (macOS uses cmd where VS Code does).
 pub const DEFAULTS: &[(&str, &str, Option<&str>)] = &[
     ("ctrl+shift+p", "workbench.action.showCommands", None),

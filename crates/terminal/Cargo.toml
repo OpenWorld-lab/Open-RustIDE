@@ -1,5 +1,5 @@
 [package]
-name = "ferrite-terminal"
+name = "rustide-terminal"
 description = "Integrated terminal: a shell behind a pseudo terminal (ConPTY on Windows) and a VT screen with scrollback."
 edition.workspace = true
 version.workspace = true

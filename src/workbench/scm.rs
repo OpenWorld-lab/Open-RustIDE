@@ -2,8 +2,8 @@
 //! (status, branch, log), and the quick-diff hunks of open documents.
 
 use super::document::Document;
-use ferrite_config::Settings;
-use ferrite_git::{Commit, RepoStatus, Repository};
+use rustide_config::Settings;
+use rustide_git::{Commit, RepoStatus, Repository};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant};
@@ -142,7 +142,7 @@ impl ScmState {
         self.status.changes.len() + self.status.staged.len() + self.status.merge.len()
     }
 
-    pub fn status_of(&self, p: &Path) -> Option<ferrite_git::Status> {
+    pub fn status_of(&self, p: &Path) -> Option<rustide_git::Status> {
         self.status.merge.iter().chain(self.status.changes.iter()).chain(self.status.staged.iter()).find(|c| c.path == p).map(|c| c.status)
     }
 
@@ -162,5 +162,5 @@ pub fn compute_hunks(d: &mut Document) {
     let cur = d.ed.model.text();
     let a: Vec<&str> = head.split('\n').collect();
     let b: Vec<&str> = cur.split('\n').collect();
-    d.hunks = ferrite_text::diff::diff_lines(&a, &b);
+    d.hunks = rustide_text::diff::diff_lines(&a, &b);
 }

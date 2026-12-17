@@ -5,11 +5,11 @@ use super::icons::{self, Icon};
 use super::style;
 use super::{Action, Focus, PanelView, TermTab, Workbench};
 use eframe::egui::{self, pos2, vec2, Align2, Event, FontId, Key, Rect, RichText, Sense, Stroke};
-use ferrite_text::Position;
+use rustide_text::Position;
 use std::path::PathBuf;
 
 pub fn terminal_id() -> egui::Id {
-    egui::Id::new("ferrite-terminal")
+    egui::Id::new("rustide-terminal")
 }
 
 pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
@@ -119,8 +119,8 @@ fn problems_view(wb: &mut Workbench, ui: &mut egui::Ui) {
                     ui.painter().rect_filled(r, 0.0, pal.list_hover);
                 }
                 let (icon, col) = match d.severity {
-                    ferrite_lsp::Severity::Error => (Icon::Error, pal.error),
-                    ferrite_lsp::Severity::Warning => (Icon::Warning, pal.warning),
+                    rustide_lsp::Severity::Error => (Icon::Error, pal.error),
+                    rustide_lsp::Severity::Warning => (Icon::Warning, pal.warning),
                     _ => (Icon::Info, pal.info),
                 };
                 icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 40.0, r.center().y), vec2(14.0, 14.0)), icon, col);
@@ -206,10 +206,10 @@ fn debug_console(wb: &mut Workbench, ui: &mut egui::Ui) {
 impl Workbench {
     pub fn new_terminal(&mut self, cwd: Option<PathBuf>) {
         let profile = self.settings.string("terminal.integrated.defaultProfile.windows");
-        let (shell, args) = ferrite_terminal::default_shell(&profile);
+        let (shell, args) = rustide_terminal::default_shell(&profile);
         let cwd = cwd.or_else(|| self.folder.clone()).or_else(|| std::env::current_dir().ok()).unwrap_or_else(|| PathBuf::from("."));
         let scrollback = self.settings.get("terminal.integrated.scrollback").as_u64().unwrap_or(1000) as usize;
-        match ferrite_terminal::Terminal::spawn(&shell, &args, &cwd, 100, 20, scrollback) {
+        match rustide_terminal::Terminal::spawn(&shell, &args, &cwd, 100, 20, scrollback) {
             Ok(t) => {
                 let title = t.shell_name.clone();
                 self.terminals.push(TermTab { term: t, title, scroll_offset: 0 });
@@ -316,7 +316,7 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
                 Event::Copy => tab.term.write(&[3]),
                 Event::Cut => tab.term.write(&[0x18]),
                 Event::Key { key, pressed: true, modifiers: m, .. } => {
-                    use ferrite_terminal::Key as K;
+                    use rustide_terminal::Key as K;
                     let k = match key {
                         Key::Enter => Some(K::Enter),
                         Key::Backspace => Some(K::Backspace),
@@ -335,12 +335,12 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
                         _ => None,
                     };
                     if let Some(k) = k {
-                        tab.term.write(&ferrite_terminal::key_bytes(k, m.ctrl, m.alt, m.shift, app_cursor));
+                        tab.term.write(&rustide_terminal::key_bytes(k, m.ctrl, m.alt, m.shift, app_cursor));
                         tab.scroll_offset = 0;
                     } else if m.ctrl && !m.alt {
                         let name = key.name();
                         if let Some(c) = name.chars().next().filter(|_| name.len() == 1) {
-                            if let Some(b) = ferrite_terminal::ctrl_char(c) {
+                            if let Some(b) = rustide_terminal::ctrl_char(c) {
                                 tab.term.write(&[b]);
                             }
                         }
@@ -368,7 +368,7 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
             let cell = line[c];
             let (mut fg, mut bg) = (pal.term_color(cell.fg, true), pal.term_color(cell.bg, false));
             if cell.bold {
-                if let ferrite_terminal::Color::Indexed(i) = cell.fg {
+                if let rustide_terminal::Color::Indexed(i) = cell.fg {
                     if i < 8 {
                         fg = pal.ansi[i as usize + 8];
                     }

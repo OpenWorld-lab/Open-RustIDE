@@ -116,11 +116,11 @@ impl Repository {
     pub fn open(dir: &Path, git_path: Option<&str>) -> Option<Repository> {
         let git = match git_path {
             Some(p) if !p.is_empty() => PathBuf::from(p),
-            _ => ferrite_rpc::which("git")?,
+            _ => rustide_rpc::which("git")?,
         };
         let mut c = Command::new(&git);
         c.args(["rev-parse", "--show-toplevel"]).current_dir(dir);
-        ferrite_rpc::no_console_window(&mut c);
+        rustide_rpc::no_console_window(&mut c);
         let out = c.output().ok()?;
         if !out.status.success() {
             return None;
@@ -133,7 +133,7 @@ impl Repository {
     pub fn run(&self, args: &[&str]) -> Result<String, String> {
         let mut c = Command::new(&self.git);
         c.args(args).current_dir(&self.root).env("GIT_OPTIONAL_LOCKS", "0").env("LC_ALL", "C");
-        ferrite_rpc::no_console_window(&mut c);
+        rustide_rpc::no_console_window(&mut c);
         let out = c.output().map_err(|e| e.to_string())?;
         if out.status.success() {
             Ok(String::from_utf8_lossy(&out.stdout).into_owned())

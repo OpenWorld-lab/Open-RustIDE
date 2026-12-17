@@ -12,27 +12,27 @@ serde_json = { version = "1", features = ["preserve_order"] }
 regex = "1"
 walkdir = "2"
 
-ferrite-text = { path = "crates/text" }
-ferrite-config = { path = "crates/config" }
-ferrite-files = { path = "crates/files" }
-ferrite-rpc = { path = "crates/rpc" }
-ferrite-lsp = { path = "crates/lsp" }
-ferrite-dap = { path = "crates/dap" }
-ferrite-git = { path = "crates/git" }
-ferrite-terminal = { path = "crates/terminal" }
-ferrite-extensions = { path = "crates/extensions" }
-ferrite-syntax = { path = "crates/syntax" }
+rustide-text = { path = "crates/text" }
+rustide-config = { path = "crates/config" }
+rustide-files = { path = "crates/files" }
+rustide-rpc = { path = "crates/rpc" }
+rustide-lsp = { path = "crates/lsp" }
+rustide-dap = { path = "crates/dap" }
+rustide-git = { path = "crates/git" }
+rustide-terminal = { path = "crates/terminal" }
+rustide-extensions = { path = "crates/extensions" }
+rustide-syntax = { path = "crates/syntax" }
 
 # The workbench: the only crate that depends on the UI toolkit.
 [package]
-name = "ferrite"
+name = "open-rustide"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
-description = "Ferrite: an independent native code editor written in Rust"
+description = "Open RustIDE: an independent native code editor written in Rust"
 
 [[bin]]
-name = "ferrite"
+name = "open-rustide"
 path = "src/main.rs"
 
 [dependencies]
@@ -41,16 +41,16 @@ rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde_json.workspace = true
 regex.workspace = true
-ferrite-text.workspace = true
-ferrite-config.workspace = true
-ferrite-files.workspace = true
-ferrite-lsp.workspace = true
-ferrite-dap.workspace = true
-ferrite-git.workspace = true
-ferrite-rpc.workspace = true
-ferrite-terminal.workspace = true
-ferrite-extensions.workspace = true
-ferrite-syntax.workspace = true
+rustide-text.workspace = true
+rustide-config.workspace = true
+rustide-files.workspace = true
+rustide-lsp.workspace = true
+rustide-dap.workspace = true
+rustide-git.workspace = true
+rustide-rpc.workspace = true
+rustide-terminal.workspace = true
+rustide-extensions.workspace = true
+rustide-syntax.workspace = true
 
 [profile.dev.package."*"]
 opt-level = 2

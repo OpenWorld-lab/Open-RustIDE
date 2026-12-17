@@ -1,4 +1,4 @@
-//! Where Ferrite keeps user data (VS Code: `%APPDATA%\Code\User`, `~/.config/Code/User`,
+//! Where Open RustIDE keeps user data (VS Code: `%APPDATA%\Code\User`, `~/.config/Code/User`,
 //! `~/Library/Application Support/Code/User`).
 
 use std::path::PathBuf;
@@ -11,7 +11,7 @@ pub fn user_data_dir() -> PathBuf {
     } else {
         std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
     };
-    base.unwrap_or_else(|| PathBuf::from(".")).join("Ferrite")
+    base.unwrap_or_else(|| PathBuf::from(".")).join("Open RustIDE")
 }
 
 pub fn user_settings_file() -> PathBuf {
@@ -26,8 +26,8 @@ pub fn state_file() -> PathBuf {
     user_data_dir().join("state.json")
 }
 
-/// User extensions folder (`~/.ferrite/extensions`, like `~/.vscode/extensions`).
+/// User extensions folder (`~/.open-rustide/extensions`, like `~/.vscode/extensions`).
 pub fn extensions_dir() -> PathBuf {
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
-    home.join(".ferrite").join("extensions")
+    home.join(".open-rustide").join("extensions")
 }

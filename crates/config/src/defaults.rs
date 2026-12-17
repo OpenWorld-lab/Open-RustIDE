@@ -1,5 +1,5 @@
 //! Default settings registry. Values marked "observed" were read from the VS Code 1.151.0
-//! workbench bundle (see MECHANICS.md for offsets); the rest are Ferrite's own.
+//! workbench bundle (see MECHANICS.md for offsets); the rest are Open RustIDE's own.
 
 use serde_json::{json, Value};
 

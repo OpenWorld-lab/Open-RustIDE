@@ -2,8 +2,8 @@
 //! `lsp.servers` setting, documents synced as they open, change, save and close.
 
 use super::{Action, Severity, Workbench};
-use ferrite_lsp::{LspClient, LspEvent};
-use ferrite_text::Position;
+use rustide_lsp::{LspClient, LspEvent};
+use rustide_text::Position;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -83,7 +83,7 @@ impl Workbench {
             self.lsp.failed.insert(key);
             return false;
         };
-        if cmd.is_empty() || ferrite_rpc::which(&cmd[0]).is_none() && !Path::new(&cmd[0]).exists() {
+        if cmd.is_empty() || rustide_rpc::which(&cmd[0]).is_none() && !Path::new(&cmd[0]).exists() {
             self.lsp.failed.insert(key.clone());
             self.log("Language Servers", &format!("No language server for '{key}': '{}' was not found on PATH (set \"lsp.servers\").", cmd.first().cloned().unwrap_or_default()));
             return false;
@@ -148,7 +148,7 @@ impl Workbench {
                 self.log("Language Servers", &format!("{server} is ready ({lang})"));
             }
             LspEvent::Diagnostics { path, diagnostics } => {
-                let key = std::fs::canonicalize(&path).map(|p| ferrite_git::strip_unc(&p)).unwrap_or(path);
+                let key = std::fs::canonicalize(&path).map(|p| rustide_git::strip_unc(&p)).unwrap_or(path);
                 if let Some(id) = self.find_doc_by_path(&key) {
                     self.docs.get_mut(&id).unwrap().diagnostics = diagnostics.clone();
                 }
@@ -250,14 +250,14 @@ impl Workbench {
             Some(id) => self.docs[&id].ed.model.line(line),
             None => std::fs::read_to_string(path).ok().and_then(|t| t.lines().nth(line).map(String::from)).unwrap_or_default(),
         };
-        Position::new(line, ferrite_rpc::utf16_to_char(&text, c16))
+        Position::new(line, rustide_rpc::utf16_to_char(&text, c16))
     }
 
-    pub fn apply_lsp_edits(&mut self, id: u64, edits: &[ferrite_lsp::TextEdit]) {
+    pub fn apply_lsp_edits(&mut self, id: u64, edits: &[rustide_lsp::TextEdit]) {
         let Some(d) = self.docs.get_mut(&id) else { return };
         let conv = |d: &super::document::Document, (l, c16): (usize, usize)| {
             let line = d.ed.model.line(l);
-            d.ed.model.offset_of(Position::new(l, ferrite_rpc::utf16_to_char(&line, c16)))
+            d.ed.model.offset_of(Position::new(l, rustide_rpc::utf16_to_char(&line, c16)))
         };
         let ranges: Vec<(usize, usize, String)> = edits.iter().map(|e| (conv(d, e.range.start), conv(d, e.range.end), e.new_text.replace("\r\n", "\n"))).collect();
         if !ranges.is_empty() {
@@ -271,7 +271,7 @@ impl Workbench {
         let p = d.path.clone()?;
         let h = d.ed.primary().head;
         let line = d.ed.model.line(h.line);
-        Some((p, d.language.clone(), h.line, ferrite_rpc::char_to_utf16(&line, h.col)))
+        Some((p, d.language.clone(), h.line, rustide_rpc::char_to_utf16(&line, h.col)))
     }
 
     pub fn flush_doc_to_lsp(&mut self, id: u64) {
@@ -294,7 +294,7 @@ impl Workbench {
         let Some(d) = self.docs.get(&id) else { return };
         let (Some(p), lang) = (d.path.clone(), d.language.clone()) else { return };
         let line = d.ed.model.line(pos.line);
-        let c16 = ferrite_rpc::char_to_utf16(&line, pos.col);
+        let c16 = rustide_rpc::char_to_utf16(&line, pos.col);
         if let Some(c) = self.lsp.client(&lang) {
             c.hover(&p, pos.line, c16);
         }
@@ -315,10 +315,10 @@ impl Workbench {
         words.sort();
         words.dedup();
         let prefix: String = d.ed.model.line(anchor.line).chars().skip(anchor.col).take(d.ed.primary().head.col - anchor.col).collect();
-        let items: Vec<ferrite_lsp::CompletionItem> = words
+        let items: Vec<rustide_lsp::CompletionItem> = words
             .into_iter()
             .filter(|w| *w != prefix)
-            .map(|w| ferrite_lsp::CompletionItem { label: w.clone(), kind: 1, detail: String::new(), insert_text: w.clone(), range: None, sort_text: w.clone(), filter_text: w })
+            .map(|w| rustide_lsp::CompletionItem { label: w.clone(), kind: 1, detail: String::new(), insert_text: w.clone(), range: None, sort_text: w.clone(), filter_text: w })
             .collect();
         if prefix.is_empty() || items.is_empty() {
             self.completion = None;

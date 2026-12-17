@@ -1,5 +1,5 @@
 //! Integrated terminal. VS Code runs shells in a separate "pty host" process through
-//! node-pty (ConPTY on Windows) and renders with xterm.js; Ferrite opens the pty in-process
+//! node-pty (ConPTY on Windows) and renders with xterm.js; Open RustIDE opens the pty in-process
 //! (portable-pty), parses the output with a VT state machine (vte) into its own screen
 //! model (`screen.rs`) and keeps `terminal.integrated.scrollback` lines (default 1000).
 //! A reader thread owns the parser, so the UI never waits on the shell.
@@ -64,7 +64,7 @@ impl Terminal {
         cmd.cwd(cwd);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
-        cmd.env("TERM_PROGRAM", "ferrite");
+        cmd.env("TERM_PROGRAM", "open-rustide");
         let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
         drop(pair.slave);
         let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;

@@ -1,5 +1,5 @@
 [package]
-name = "ferrite-rpc"
+name = "rustide-rpc"
 description = "Content-Length framed JSON messages over a child process's stdio (shared by LSP and DAP)."
 edition.workspace = true
 version.workspace = true

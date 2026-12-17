@@ -6,13 +6,13 @@ use super::icons::{self, Icon};
 use super::style::{self};
 use super::{Action, Focus, Tab, Workbench};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, Event, FontId, Key, Rect, Sense, Stroke};
-use ferrite_lsp::{CompletionItem, Severity as DSev};
-use ferrite_text::find::{find_all, FindOptions};
-use ferrite_text::{Position, Selection};
+use rustide_lsp::{CompletionItem, Severity as DSev};
+use rustide_text::find::{find_all, FindOptions};
+use rustide_text::{Position, Selection};
 use std::time::{Duration, Instant};
 
 pub fn editor_id() -> egui::Id {
-    egui::Id::new("ferrite-editor")
+    egui::Id::new("rustide-editor")
 }
 
 #[derive(Default)]
@@ -596,8 +596,8 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             }
             let a16 = if d.range.start.0 == line { d.range.start.1 } else { 0 };
             let b16 = if d.range.end.0 == line { d.range.end.1 } else { usize::MAX };
-            let a = ferrite_rpc::utf16_to_char(&text, a16);
-            let mut b = ferrite_rpc::utf16_to_char(&text, b16.min(1 << 20));
+            let a = rustide_rpc::utf16_to_char(&text, a16);
+            let mut b = rustide_rpc::utf16_to_char(&text, b16.min(1 << 20));
             if b <= a {
                 b = a + 1;
             }
@@ -656,11 +656,11 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
         let kind = h.kind();
         let (a, b) = (h.new_start, h.new_start + h.new_len);
         let col = match kind {
-            ferrite_text::diff::HunkKind::Added => pal.gutter_added,
-            ferrite_text::diff::HunkKind::Modified => pal.gutter_modified,
-            ferrite_text::diff::HunkKind::Deleted => pal.gutter_deleted,
+            rustide_text::diff::HunkKind::Added => pal.gutter_added,
+            rustide_text::diff::HunkKind::Modified => pal.gutter_modified,
+            rustide_text::diff::HunkKind::Deleted => pal.gutter_deleted,
         };
-        if kind == ferrite_text::diff::HunkKind::Deleted {
+        if kind == rustide_text::diff::HunkKind::Deleted {
             let y = rect.min.y + a as f32 * lh - doc.scroll.y;
             painter.add(egui::Shape::convex_polygon(vec![pos2(lay.deco_left, y - 4.0), pos2(lay.deco_left + 5.0, y), pos2(lay.deco_left, y + 4.0)], col, Stroke::NONE));
         } else {
@@ -1007,7 +1007,7 @@ pub fn filtered(items: &[CompletionItem], prefix: &str) -> Vec<usize> {
     let mut v: Vec<(i32, usize)> = items
         .iter()
         .enumerate()
-        .filter_map(|(i, it)| ferrite_files::fuzzy::score(prefix, &it.filter_text).map(|(s, _)| (s, i)))
+        .filter_map(|(i, it)| rustide_files::fuzzy::score(prefix, &it.filter_text).map(|(s, _)| (s, i)))
         .collect();
     v.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| items[a.1].sort_text.cmp(&items[b.1].sort_text)));
     v.into_iter().map(|(_, i)| i).take(200).collect()
@@ -1018,7 +1018,7 @@ fn accept_completion(doc: &mut super::document::Document, item: &CompletionItem,
     let (start, end) = match &item.range {
         Some(r) if r.start.0 == h.line => {
             let line = doc.ed.model.line(h.line);
-            (Position::new(h.line, ferrite_rpc::utf16_to_char(&line, r.start.1)), h)
+            (Position::new(h.line, rustide_rpc::utf16_to_char(&line, r.start.1)), h)
         }
         _ => (anchor, h),
     };
@@ -1060,7 +1060,7 @@ fn completion_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
                 } else if resp.hovered() {
                     ui.painter().rect_filled(r, 0.0, pal.list_hover);
                 }
-                ui.painter().text(pos2(r.min.x + 6.0, r.center().y), Align2::LEFT_CENTER, ferrite_lsp::completion_kind_label(it.kind), FontId::proportional(10.5), pal.list_highlight);
+                ui.painter().text(pos2(r.min.x + 6.0, r.center().y), Align2::LEFT_CENTER, rustide_lsp::completion_kind_label(it.kind), FontId::proportional(10.5), pal.list_highlight);
                 ui.painter().text(pos2(r.min.x + 58.0, r.center().y), Align2::LEFT_CENTER, &it.label, FontId::monospace(13.0), pal.fg);
                 if k == selected && !it.detail.is_empty() {
                     let d: String = it.detail.chars().take(40).collect();
@@ -1090,7 +1090,7 @@ fn hover_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
             // Diagnostics under the mouse show right away; the language server adds its hover.
             let diag_text: Vec<String> = wb.docs.get(&id).map(|doc| {
                 let line = doc.ed.model.line(p.line);
-                let c16 = ferrite_rpc::char_to_utf16(&line, p.col);
+                let c16 = rustide_rpc::char_to_utf16(&line, p.col);
                 doc.diagnostics.iter().filter(|g| (g.range.start.0, g.range.start.1) <= (p.line, c16) && (p.line, c16) <= (g.range.end.0, g.range.end.1.max(g.range.start.1 + 1))).map(|g| format!("{} {}{}", g.message, g.source, if g.code.is_empty() { String::new() } else { format!("({})", g.code) })).collect()
             }).unwrap_or_default();
             wb.hover = Some(Hover { doc: id, text: diag_text.join("\n"), at: sp, pos: p });
@@ -1252,7 +1252,7 @@ impl Workbench {
         let Some(doc) = self.docs.get_mut(&id) else { return };
         let text = doc.ed.model.text();
         if all {
-            let edits: Vec<(usize, usize, String)> = self.find.matches.iter().map(|&(a, b)| (a, b, ferrite_text::find::replacement_for(&text, (a, b), &opts, &rep))).collect();
+            let edits: Vec<(usize, usize, String)> = self.find.matches.iter().map(|&(a, b)| (a, b, rustide_text::find::replacement_for(&text, (a, b), &opts, &rep))).collect();
             let n = edits.len();
             doc.ed.replace_ranges(edits);
             doc.changed_from(0);
@@ -1261,7 +1261,7 @@ impl Workbench {
             let (a, b) = self.find.matches[i];
             let sel = (doc.ed.model.offset_of(doc.ed.primary().start()), doc.ed.model.offset_of(doc.ed.primary().end()));
             if sel == (a, b) {
-                let r = ferrite_text::find::replacement_for(&text, (a, b), &opts, &rep);
+                let r = rustide_text::find::replacement_for(&text, (a, b), &opts, &rep);
                 doc.ed.replace_ranges(vec![(a, b, r.clone())]);
                 let p = doc.ed.model.position_of(a + r.len());
                 doc.ed.set_cursor(p, false);

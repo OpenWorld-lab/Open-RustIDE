@@ -1,11 +1,11 @@
 //! LSP client. In VS Code the language client lives inside each extension
-//! (`vscode-languageclient`) and talks to the server; Ferrite has one native client that
+//! (`vscode-languageclient`) and talks to the server; Open RustIDE has one native client that
 //! any server can use, chosen per language id by the `lsp.servers` setting.
 //!
 //! Positions here are LSP positions (line, UTF-16 column); the workbench converts.
 #![forbid(unsafe_code)]
 
-use ferrite_rpc::{path_to_uri, uri_to_path, Incoming, Process};
+use rustide_rpc::{path_to_uri, uri_to_path, Incoming, Process};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -166,7 +166,7 @@ impl LspClient {
         let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let params = json!({
             "processId": std::process::id(),
-            "clientInfo": {"name": "Ferrite", "version": env!("CARGO_PKG_VERSION")},
+            "clientInfo": {"name": "Open RustIDE", "version": env!("CARGO_PKG_VERSION")},
             "rootUri": root_uri,
             "rootPath": root.to_string_lossy(),
             "workspaceFolders": [{"uri": root_uri, "name": name}],

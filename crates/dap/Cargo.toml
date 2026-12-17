@@ -1,5 +1,5 @@
 [package]
-name = "ferrite-dap"
+name = "rustide-dap"
 description = "Debug Adapter Protocol client: launch/attach, breakpoints, threads, stack, scopes, variables, stepping, output."
 edition.workspace = true
 version.workspace = true
@@ -7,4 +7,4 @@ license.workspace = true
 
 [dependencies]
 serde_json.workspace = true
-ferrite-rpc.workspace = true
+rustide-rpc.workspace = true

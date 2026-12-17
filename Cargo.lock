@@ -905,101 +905,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ferrite"
-version = "0.1.0"
-dependencies = [
- "eframe",
- "ferrite-config",
- "ferrite-dap",
- "ferrite-extensions",
- "ferrite-files",
- "ferrite-git",
- "ferrite-lsp",
- "ferrite-rpc",
- "ferrite-syntax",
- "ferrite-terminal",
- "ferrite-text",
- "image",
- "regex",
- "rfd",
- "serde_json",
- "winit",
-]
-
-[[package]]
-name = "ferrite-config"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "ferrite-dap"
-version = "0.1.0"
-dependencies = [
- "ferrite-rpc",
- "serde_json",
-]
-
-[[package]]
-name = "ferrite-extensions"
-version = "0.1.0"
-dependencies = [
- "ferrite-config",
- "serde_json",
-]
-
-[[package]]
-name = "ferrite-files"
-version = "0.1.0"
-dependencies = [
- "regex",
- "serde_json",
- "walkdir",
-]
-
-[[package]]
-name = "ferrite-git"
-version = "0.1.0"
-dependencies = [
- "ferrite-rpc",
-]
-
-[[package]]
-name = "ferrite-lsp"
-version = "0.1.0"
-dependencies = [
- "ferrite-rpc",
- "serde_json",
-]
-
-[[package]]
-name = "ferrite-rpc"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "ferrite-syntax"
-version = "0.1.0"
-
-[[package]]
-name = "ferrite-terminal"
-version = "0.1.0"
-dependencies = [
- "portable-pty",
- "vte",
-]
-
-[[package]]
-name = "ferrite-text"
-version = "0.1.0"
-dependencies = [
- "regex",
-]
-
-[[package]]
 name = "filedescriptor"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2132,6 +2037,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "open-rustide"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "image",
+ "regex",
+ "rfd",
+ "rustide-config",
+ "rustide-dap",
+ "rustide-extensions",
+ "rustide-files",
+ "rustide-git",
+ "rustide-lsp",
+ "rustide-rpc",
+ "rustide-syntax",
+ "rustide-terminal",
+ "rustide-text",
+ "serde_json",
+ "winit",
+]
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2537,6 +2464,79 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92"
 dependencies = [
  "semver",
+]
+
+[[package]]
+name = "rustide-config"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "rustide-dap"
+version = "0.1.0"
+dependencies = [
+ "rustide-rpc",
+ "serde_json",
+]
+
+[[package]]
+name = "rustide-extensions"
+version = "0.1.0"
+dependencies = [
+ "rustide-config",
+ "serde_json",
+]
+
+[[package]]
+name = "rustide-files"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "walkdir",
+]
+
+[[package]]
+name = "rustide-git"
+version = "0.1.0"
+dependencies = [
+ "rustide-rpc",
+]
+
+[[package]]
+name = "rustide-lsp"
+version = "0.1.0"
+dependencies = [
+ "rustide-rpc",
+ "serde_json",
+]
+
+[[package]]
+name = "rustide-rpc"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "rustide-syntax"
+version = "0.1.0"
+
+[[package]]
+name = "rustide-terminal"
+version = "0.1.0"
+dependencies = [
+ "portable-pty",
+ "vte",
+]
+
+[[package]]
+name = "rustide-text"
+version = "0.1.0"
+dependencies = [
+ "regex",
 ]
 
 [[package]]

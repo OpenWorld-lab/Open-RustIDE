@@ -1,4 +1,4 @@
-//! Workspace text search and file listing (VS Code runs ripgrep; Ferrite walks the folder
+//! Workspace text search and file listing (VS Code runs ripgrep; Open RustIDE walks the folder
 //! itself on a worker thread). Respects `files.exclude`, `search.exclude`, simple
 //! `.gitignore` entries, skips binary files and stops at `search.maxResults` (20000).
 

@@ -5,7 +5,7 @@ use super::document::LANGUAGES;
 use super::quick_input::PickItem;
 use super::{Action, Focus, Group, PanelView, Severity, Tab, View, Workbench};
 use eframe::egui::Context;
-use ferrite_text::Position;
+use rustide_text::Position;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -188,7 +188,7 @@ impl Workbench {
     }
 
     pub fn file_dialog_result(&mut self, action: &str, target: &Path, value: &str) {
-        use ferrite_files::ops::{apply, FileOp};
+        use rustide_files::ops::{apply, FileOp};
         if action == "lspRename" {
             self.lsp_request("rename", Some(value.to_string()));
             return;
@@ -201,7 +201,7 @@ impl Workbench {
             return;
         }
         if action != "delete" {
-            if let Err(e) = ferrite_files::ops::validate_name(value) {
+            if let Err(e) = rustide_files::ops::validate_name(value) {
                 self.notify(Severity::Error, &e);
                 return;
             }
@@ -302,7 +302,7 @@ impl Workbench {
             "workbench.action.files.revert" => {
                 if let Some(d) = self.active_doc() {
                     if let Some(p) = d.path.clone() {
-                        if let Ok((t, _)) = ferrite_files::read_text(&p) {
+                        if let Ok((t, _)) = rustide_files::read_text(&p) {
                             d.ed.set_text(&t);
                             d.ed.model.mark_saved();
                             d.changed_from(0);
@@ -434,7 +434,7 @@ impl Workbench {
             }
             "workbench.action.openGlobalKeybindings" => self.show_tab(Tab::Keybindings, false),
             "workbench.action.openGlobalKeybindingsFile" => {
-                let f = ferrite_config::paths::user_keybindings_file();
+                let f = rustide_config::paths::user_keybindings_file();
                 if !f.exists() {
                     let _ = std::fs::create_dir_all(f.parent().unwrap());
                     let _ = std::fs::write(&f, "// Place your key bindings in this file to override the defaults\n[\n]\n");
@@ -442,10 +442,10 @@ impl Workbench {
                 self.open_path(&f, None, false);
             }
             "workbench.action.selectTheme" => {
-                let items = self.theme_labels().into_iter().map(|(l, _)| PickItem { label: l.clone(), detail: String::new(), action: Action::Run("ferrite.setTheme".into(), Some(Value::String(l))) }).collect();
+                let items = self.theme_labels().into_iter().map(|(l, _)| PickItem { label: l.clone(), detail: String::new(), action: Action::Run("rustide.setTheme".into(), Some(Value::String(l))) }).collect();
                 self.open_picker("Select Color Theme", items);
             }
-            "ferrite.setTheme" => {
+            "rustide.setTheme" => {
                 if let Some(Value::String(t)) = args {
                     let _ = self.settings.set_user("workbench.colorTheme", Value::String(t));
                     self.pending_settings_apply = true;
@@ -453,10 +453,10 @@ impl Workbench {
             }
             "workbench.action.openWelcome" => self.show_tab(Tab::Welcome, false),
             "workbench.action.editor.changeLanguageMode" => {
-                let items = LANGUAGES.iter().map(|l| PickItem { label: super::document::language_name(l), detail: format!("({l})"), action: Action::Run("ferrite.setLanguage".into(), Some(Value::String(l.to_string()))) }).collect();
+                let items = LANGUAGES.iter().map(|l| PickItem { label: super::document::language_name(l), detail: format!("({l})"), action: Action::Run("rustide.setLanguage".into(), Some(Value::String(l.to_string()))) }).collect();
                 self.open_picker("Select Language Mode", items);
             }
-            "ferrite.setLanguage" => {
+            "rustide.setLanguage" => {
                 if let (Some(Value::String(l)), Some(id)) = (args, self.active_doc_id()) {
                     if let Some(d) = self.docs.get_mut(&id) {
                         if let Some(p) = d.path.clone() {
@@ -470,15 +470,15 @@ impl Workbench {
             }
             "workbench.action.editor.changeEOL" => {
                 let items = vec![
-                    PickItem { label: "LF".into(), detail: String::new(), action: Action::Run("ferrite.setEol".into(), Some(Value::String("LF".into()))) },
-                    PickItem { label: "CRLF".into(), detail: String::new(), action: Action::Run("ferrite.setEol".into(), Some(Value::String("CRLF".into()))) },
+                    PickItem { label: "LF".into(), detail: String::new(), action: Action::Run("rustide.setEol".into(), Some(Value::String("LF".into()))) },
+                    PickItem { label: "CRLF".into(), detail: String::new(), action: Action::Run("rustide.setEol".into(), Some(Value::String("CRLF".into()))) },
                 ];
                 self.open_picker("Select End of Line Sequence", items);
             }
-            "ferrite.setEol" => {
+            "rustide.setEol" => {
                 let crlf = args.as_ref().and_then(|v| v.as_str()) == Some("CRLF");
                 self.with_doc(|d| {
-                    d.ed.model.eol = if crlf { ferrite_text::Eol::CrLf } else { ferrite_text::Eol::Lf };
+                    d.ed.model.eol = if crlf { rustide_text::Eol::CrLf } else { rustide_text::Eol::Lf };
                     d.ed.model.version += 1;
                 });
             }
@@ -586,7 +586,7 @@ impl Workbench {
                 }
             }
             "workbench.action.tasks.runTask" | "workbench.action.tasks.build" => self.run_task(cmd.ends_with("build")),
-            "ferrite.runCommandLine" => {
+            "rustide.runCommandLine" => {
                 if let Some(Value::String(c)) = args {
                     self.run_in_terminal(&c, None);
                 }
@@ -695,7 +695,7 @@ impl Workbench {
         let Some(f) = self.folder.clone() else { return };
         let mut tasks: Vec<(String, String, bool)> = Vec::new();
         if let Ok(t) = std::fs::read_to_string(f.join(".vscode").join("tasks.json")) {
-            if let Ok(v) = ferrite_config::jsonc::parse(&t) {
+            if let Ok(v) = rustide_config::jsonc::parse(&t) {
                 for t in v["tasks"].as_array().into_iter().flatten() {
                     let mut c = t["command"].as_str().unwrap_or("").to_string();
                     for a in t["args"].as_array().into_iter().flatten() {
@@ -724,7 +724,7 @@ impl Workbench {
             self.status("No tasks found. Add .vscode/tasks.json to configure tasks.");
             return;
         }
-        let items = list.into_iter().map(|(l, c, _)| PickItem { label: l, detail: c.clone(), action: Action::Run("ferrite.runCommandLine".into(), Some(Value::String(c))) }).collect();
+        let items = list.into_iter().map(|(l, c, _)| PickItem { label: l, detail: c.clone(), action: Action::Run("rustide.runCommandLine".into(), Some(Value::String(c))) }).collect();
         self.open_picker(if build { "Select the build task to run" } else { "Select the task to run" }, items);
     }
 
@@ -733,10 +733,10 @@ impl Workbench {
         match cmd {
             "git.init" => {
                 if let Some(f) = self.folder.clone() {
-                    let git = ferrite_rpc::which("git").unwrap_or_else(|| "git".into());
+                    let git = rustide_rpc::which("git").unwrap_or_else(|| "git".into());
                     let mut c = std::process::Command::new(git);
                     c.arg("init").current_dir(&f);
-                    ferrite_rpc::no_console_window(&mut c);
+                    rustide_rpc::no_console_window(&mut c);
                     let _ = c.output();
                     self.scm.open(&f, &self.settings);
                 }

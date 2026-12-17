@@ -1,5 +1,5 @@
 [package]
-name = "ferrite-lsp"
+name = "rustide-lsp"
 description = "Language Server Protocol client: lifecycle, document sync, diagnostics, hover, completion, definition, references, formatting, rename, symbols."
 edition.workspace = true
 version.workspace = true
@@ -7,4 +7,4 @@ license.workspace = true
 
 [dependencies]
 serde_json.workspace = true
-ferrite-rpc.workspace = true
+rustide-rpc.workspace = true

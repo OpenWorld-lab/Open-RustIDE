@@ -2,10 +2,10 @@
 //! (tokens, diagnostics, git hunks, search matches, view state).
 
 use eframe::egui::Vec2;
-use ferrite_lsp::Diagnostic;
-use ferrite_syntax::TokenCache;
-use ferrite_text::diff::Hunk;
-use ferrite_text::{EditorState, Position, TextModel};
+use rustide_lsp::Diagnostic;
+use rustide_syntax::TokenCache;
+use rustide_text::diff::Hunk;
+use rustide_text::{EditorState, Position, TextModel};
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 

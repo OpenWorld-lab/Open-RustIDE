@@ -2,7 +2,7 @@
 //! layout sizes read from VS Code 1.151 (see MECHANICS.md).
 
 use eframe::egui::Color32;
-use ferrite_extensions::theme::Theme;
+use rustide_extensions::theme::Theme;
 
 pub const ACTIVITYBAR_WIDTH: f32 = 48.0;
 pub const ACTIVITY_ACTION_HEIGHT: f32 = 48.0;
@@ -187,8 +187,8 @@ impl Palette {
         }
     }
 
-    pub fn term_color(&self, col: ferrite_terminal::Color, fg: bool) -> Color32 {
-        use ferrite_terminal::Color as C;
+    pub fn term_color(&self, col: rustide_terminal::Color, fg: bool) -> Color32 {
+        use rustide_terminal::Color as C;
         match col {
             C::Default => {
                 if fg {

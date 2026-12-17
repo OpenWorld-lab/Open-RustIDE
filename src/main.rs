@@ -1,7 +1,7 @@
-//! Ferrite: an independent, native code editor written in Rust, modelled on the architecture
+//! Open RustIDE: an independent, native code editor written in Rust, modelled on the architecture
 //! of VS Code (see ARCHITECTURE.md and PLAN.md).
 //!
-//! Usage: `ferrite [folder] [files...] [--screenshot out.png]`
+//! Usage: `open-rustide [folder] [files...] [--screenshot out.png]`
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -28,7 +28,7 @@ fn main() -> eframe::Result<()> {
         }
     }
     let shot = screenshot.is_some();
-    let mut viewport = egui::ViewportBuilder::default().with_title("Ferrite").with_inner_size([1400.0, 860.0]).with_min_inner_size([640.0, 400.0]);
+    let mut viewport = egui::ViewportBuilder::default().with_title("Open RustIDE").with_inner_size([1400.0, 860.0]).with_min_inner_size([640.0, 400.0]);
     if shot {
         viewport = viewport.with_active(false);
         #[cfg(windows)]
@@ -46,7 +46,7 @@ fn main() -> eframe::Result<()> {
         }));
     }
     eframe::run_native(
-        "Ferrite",
+        "Open RustIDE",
         options,
         Box::new(move |cc| Ok(Box::new(workbench::Workbench::new(&cc.egui_ctx, folder, files, screenshot)))),
     )

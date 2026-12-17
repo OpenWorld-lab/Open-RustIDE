@@ -20,12 +20,12 @@ pub mod style;
 
 use document::{detect_indentation, Document};
 use eframe::egui::{self, Color32, Context, Event, Key};
-use ferrite_config::{paths, KeyCombo, Keybindings, Settings};
-use ferrite_extensions::theme::Theme;
-use ferrite_extensions::Extension;
-use ferrite_files::tree::FileTree;
-use ferrite_files::watcher::{Change, Watcher};
-use ferrite_text::Position;
+use rustide_config::{paths, KeyCombo, Keybindings, Settings};
+use rustide_extensions::theme::Theme;
+use rustide_extensions::Extension;
+use rustide_files::tree::FileTree;
+use rustide_files::watcher::{Change, Watcher};
+use rustide_text::Position;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -106,7 +106,7 @@ pub enum Dialog {
 }
 
 pub struct TermTab {
-    pub term: ferrite_terminal::Terminal,
+    pub term: rustide_terminal::Terminal,
     pub title: String,
     pub scroll_offset: usize,
 }
@@ -167,7 +167,7 @@ pub struct Workbench {
     pub ext_query: String,
     pub selected_extension: Option<String>,
     pub status_message: Option<(String, Instant)>,
-    pub symbols: Vec<ferrite_lsp::Symbol>,
+    pub symbols: Vec<rustide_lsp::Symbol>,
     fonts_loaded: bool,
     last_title: String,
     pub editor_focus_request: bool,
@@ -176,18 +176,18 @@ pub struct Workbench {
     pub cursor_screen: Option<egui::Pos2>,
     pub symbols_doc: Option<u64>,
     pub symbols_picker_pending: bool,
-    pub problems: BTreeMap<PathBuf, Vec<ferrite_lsp::Diagnostic>>,
+    pub problems: BTreeMap<PathBuf, Vec<rustide_lsp::Diagnostic>>,
     pub explorer_open_editors: bool,
     pub explorer_outline: bool,
     pub terminal_focus_request: bool,
-    pub file_undo: Vec<ferrite_files::ops::FileOp>,
+    pub file_undo: Vec<rustide_files::ops::FileOp>,
 }
 
 impl Workbench {
     pub fn new(ctx: &Context, folder: Option<PathBuf>, files: Vec<PathBuf>, screenshot: Option<PathBuf>) -> Workbench {
         let settings = Settings::load(folder.as_deref());
         let keybindings = Keybindings::load(&paths::user_keybindings_file());
-        let extensions = ferrite_extensions::scan(&ferrite_extensions::default_dirs());
+        let extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
         let theme = Theme::default_dark();
         let pal = Palette::from_theme(&theme);
         let mut wb = Workbench {
@@ -220,7 +220,7 @@ impl Workbench {
             terminals: Vec::new(),
             active_terminal: 0,
             output: Vec::new(),
-            output_channel: "Ferrite".into(),
+            output_channel: "Open RustIDE".into(),
             notifications: Vec::new(),
             actions: Vec::new(),
             chord: Vec::new(),
@@ -258,7 +258,7 @@ impl Workbench {
             terminal_focus_request: false,
             file_undo: Vec::new(),
         };
-        wb.log("Ferrite", &format!("Ferrite {} started; {} extension manifests scanned", env!("CARGO_PKG_VERSION"), wb.extensions.len()));
+        wb.log("Open RustIDE", &format!("Open RustIDE {} started; {} extension manifests scanned", env!("CARGO_PKG_VERSION"), wb.extensions.len()));
         for e in wb.settings.errors() {
             wb.notify(Severity::Error, &e);
         }
@@ -282,7 +282,7 @@ impl Workbench {
         wb
     }
 
-    /// The scene the `--screenshot` check captures: Ferrite's own source open.
+    /// The scene the `--screenshot` check captures: Open RustIDE's own source open.
     fn prepare_screenshot_scene(&mut self) {
         let here = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         if self.folder.is_none() && here.join("src").exists() {
@@ -311,7 +311,7 @@ impl Workbench {
     }
 
     pub fn notify(&mut self, severity: Severity, text: &str) {
-        self.log("Ferrite", text);
+        self.log("Open RustIDE", text);
         self.notifications.push(Notification { severity, text: text.to_string(), at: Instant::now() });
         if self.notifications.len() > 50 {
             self.notifications.remove(0);
@@ -337,7 +337,7 @@ impl Workbench {
             self.apply_editor_options(id);
         }
         if let Some(t) = &mut self.tree {
-            t.exclude = ferrite_files::glob::GlobSet::from_map(&self.settings.get("files.exclude"));
+            t.exclude = rustide_files::glob::GlobSet::from_map(&self.settings.get("files.exclude"));
             t.refresh();
         }
     }
@@ -349,7 +349,7 @@ impl Workbench {
         let o = &mut d.ed.options;
         o.tab_size = s.usize_for("editor.tabSize", lang, 4).clamp(1, 100);
         o.insert_spaces = s.bool_for("editor.insertSpaces", lang, true);
-        o.word_separators = s.get_for("editor.wordSeparators", lang).as_str().unwrap_or(ferrite_text::word::DEFAULT_WORD_SEPARATORS).to_string();
+        o.word_separators = s.get_for("editor.wordSeparators", lang).as_str().unwrap_or(rustide_text::word::DEFAULT_WORD_SEPARATORS).to_string();
         o.auto_closing_brackets = s.get_for("editor.autoClosingBrackets", lang).as_str() != Some("never");
         o.empty_selection_clipboard = s.bool_for("editor.emptySelectionClipboard", lang, true);
         if s.bool_for("editor.detectIndentation", lang, true) {
@@ -487,10 +487,10 @@ impl Workbench {
     // ----- folders & files -----------------------------------------------------------------
 
     pub fn open_folder(&mut self, folder: PathBuf) {
-        let folder = std::fs::canonicalize(&folder).map(|p| ferrite_git::strip_unc(&p)).unwrap_or(folder);
+        let folder = std::fs::canonicalize(&folder).map(|p| rustide_git::strip_unc(&p)).unwrap_or(folder);
         self.settings.workspace_file = Some(folder.join(".vscode").join("settings.json"));
         self.settings.reload();
-        let exclude = ferrite_files::glob::GlobSet::from_map(&self.settings.get("files.exclude"));
+        let exclude = rustide_files::glob::GlobSet::from_map(&self.settings.get("files.exclude"));
         self.tree = Some(FileTree::new(&folder, exclude.clone()));
         if self.screenshot.is_none() {
             self.watcher = Some(Watcher::start(folder.clone(), exclude, Duration::from_millis(1500)));
@@ -499,7 +499,7 @@ impl Workbench {
         self.folder = Some(folder.clone());
         self.scm.open(&folder, &self.settings);
         self.debug.load_launch(&folder);
-        self.log("Ferrite", &format!("Opened folder {}", folder.display()));
+        self.log("Open RustIDE", &format!("Opened folder {}", folder.display()));
     }
 
     pub fn close_folder(&mut self) {
@@ -540,7 +540,7 @@ impl Workbench {
         for e in &self.extensions {
             for l in &e.languages {
                 if l.filenames.iter().any(|f| f.to_lowercase() == name) || l.extensions.iter().any(|x| name.ends_with(&x.to_lowercase())) {
-                    let builtin = ferrite_files::language_for(path);
+                    let builtin = rustide_files::language_for(path);
                     if builtin != "plaintext" {
                         return builtin.into();
                     }
@@ -548,7 +548,7 @@ impl Workbench {
                 }
             }
         }
-        ferrite_files::language_for(path).into()
+        rustide_files::language_for(path).into()
     }
 
     /// Opens a file in the active group (VS Code `openEditor`): reuses an open tab, else
@@ -558,16 +558,16 @@ impl Workbench {
             self.open_folder(path.to_path_buf());
             return;
         }
-        let path = std::fs::canonicalize(path).map(|p| ferrite_git::strip_unc(&p)).unwrap_or(path.to_path_buf());
+        let path = std::fs::canonicalize(path).map(|p| rustide_git::strip_unc(&p)).unwrap_or(path.to_path_buf());
         let id = match self.find_doc_by_path(&path) {
             Some(id) => id,
             None => {
                 let (text, enc) = match std::fs::read(&path) {
-                    Ok(bytes) if ferrite_files::looks_binary(&bytes) => {
+                    Ok(bytes) if rustide_files::looks_binary(&bytes) => {
                         self.notify(Severity::Warning, &format!("{} is a binary file; it is not displayed.", path.display()));
                         return;
                     }
-                    Ok(bytes) => ferrite_files::decode(&bytes),
+                    Ok(bytes) => rustide_files::decode(&bytes),
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => (String::new(), "UTF-8"),
                     Err(e) => {
                         self.notify(Severity::Error, &format!("Unable to open '{}': {e}", path.display()));
@@ -705,7 +705,7 @@ impl Workbench {
         }
         let path = d.path.clone().unwrap();
         let text = d.ed.model.text_for_save();
-        match ferrite_files::ops::write_atomic(&path, text.as_bytes()) {
+        match rustide_files::ops::write_atomic(&path, text.as_bytes()) {
             Ok(()) => {
                 d.ed.model.mark_saved();
                 d.disk_mtime = document::mtime(&path);
@@ -902,7 +902,7 @@ impl Workbench {
                         let d = self.docs.get_mut(&id).unwrap();
                         let disk = document::mtime(p);
                         if !d.is_dirty() && disk != d.disk_mtime {
-                            if let Ok((text, _)) = ferrite_files::read_text(p) {
+                            if let Ok((text, _)) = rustide_files::read_text(p) {
                                 if text.replace("\r\n", "\n") != d.ed.model.text() {
                                     d.ed.set_text(&text);
                                     d.ed.model.mark_saved();
@@ -1070,7 +1070,7 @@ impl eframe::App for Workbench {
         let title = {
             let file = self.active_doc_id().and_then(|id| self.docs.get(&id)).map(|d| format!("{}{} - ", if d.is_dirty() { "● " } else { "" }, d.title())).unwrap_or_default();
             let folder = self.folder.as_ref().and_then(|f| f.file_name()).map(|n| format!("{} - ", n.to_string_lossy())).unwrap_or_default();
-            format!("{file}{folder}Ferrite")
+            format!("{file}{folder}Open RustIDE")
         };
         if title != self.last_title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));

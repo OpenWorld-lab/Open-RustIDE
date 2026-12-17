@@ -1,4 +1,4 @@
-//! File watcher. VS Code uses @parcel/watcher (native); Ferrite polls modification times on a
+//! File watcher. VS Code uses @parcel/watcher (native); Open RustIDE polls modification times on a
 //! background thread and reports batches of changes, coalesced like VS Code's
 //! `watcher.ts` (one event per path per batch).
 

@@ -27,7 +27,7 @@ pub fn settings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
         ui.add_space(8.0);
         let q = wb.settings_query.to_lowercase();
         let mut group = String::new();
-        for def in ferrite_config::defaults::registry() {
+        for def in rustide_config::defaults::registry() {
             if !q.is_empty() && !def.key.to_lowercase().contains(&q) && !def.description.to_lowercase().contains(&q) {
                 continue;
             }
@@ -148,7 +148,7 @@ pub fn welcome(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     let pal = wb.pal.clone();
     page(ui, rect, pal.editor_bg, |ui| {
         ui.add_space(40.0);
-        ui.label(RichText::new("Ferrite").size(34.0).color(pal.fg));
+        ui.label(RichText::new("Open RustIDE").size(34.0).color(pal.fg));
         ui.label(RichText::new("Editing evolved, natively").size(18.0).color(pal.desc));
         ui.add_space(24.0);
         ui.label(RichText::new("Start").size(17.0).color(pal.fg));
@@ -183,7 +183,7 @@ pub fn welcome(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
 }
 
 fn recent_folders() -> Vec<std::path::PathBuf> {
-    let Ok(t) = std::fs::read_to_string(ferrite_config::paths::state_file()) else { return Vec::new() };
+    let Ok(t) = std::fs::read_to_string(rustide_config::paths::state_file()) else { return Vec::new() };
     let v: Value = serde_json::from_str(&t).unwrap_or(Value::Null);
     v["folder"].as_str().map(|f| vec![std::path::PathBuf::from(f)]).unwrap_or_default()
 }
@@ -228,7 +228,7 @@ pub fn extension_details(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: 
         ui.label(RichText::new(format!("{} grammars · {} snippet files · {} settings", e.grammars, e.snippets, e.settings)).color(pal.desc));
         if e.has_code {
             ui.add_space(8.0);
-            ui.label(RichText::new("This extension contains code that runs in an extension host. Ferrite applies its declarative contributions (themes, languages); running its code is planned (see PLAN.md).").color(pal.warning));
+            ui.label(RichText::new("This extension contains code that runs in an extension host. Open RustIDE applies its declarative contributions (themes, languages); running its code is planned (see PLAN.md).").color(pal.warning));
         }
     });
 }
