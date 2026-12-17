@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
 pub struct Document {
-    pub id: u64,
     pub path: Option<PathBuf>,
     pub untitled: String,
     pub ed: EditorState,
@@ -76,7 +75,6 @@ impl Document {
         ed.block_comment = bc.map(|(a, b)| (a.to_string(), b.to_string()));
         let disk_mtime = path.as_deref().and_then(mtime);
         Document {
-            id,
             untitled: format!("Untitled-{id}"),
             path,
             ed,
@@ -101,7 +99,7 @@ impl Document {
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.ed.model.is_dirty() || (self.path.is_none() && self.ed.model.buffer.len() > 0)
+        self.ed.model.is_dirty() || (self.path.is_none() && !self.ed.model.buffer.is_empty())
     }
 
     pub fn version(&self) -> u64 {

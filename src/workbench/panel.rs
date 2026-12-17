@@ -34,7 +34,7 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
             ui.painter().text(b.center(), Align2::CENTER_CENTER, problems.to_string(), FontId::proportional(10.5), pal.badge_fg);
         }
         if active {
-            ui.painter().hline(pos2(r.min.x + 8.0, 0.0).x..=r.max.x - 8.0, r.max.y - 6.0, Stroke::new(1.0, pal.tab_border_top));
+            ui.painter().hline(pos2(r.min.x + 8.0, 0.0).x..=r.max.x - 8.0, r.max.y - 6.0, Stroke::new(1.0_f32, pal.tab_border_top));
         }
         if resp.clicked() {
             wb.panel_view = view;
@@ -67,8 +67,8 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
             wb.actions.push(Action::Run("workbench.action.terminal.new".into(), None));
         }
     }
-    if wb.panel_view == PanelView::Output || wb.panel_view == PanelView::DebugConsole {
-        if action(ui, Icon::Trash, "Clear") {
+    if (wb.panel_view == PanelView::Output || wb.panel_view == PanelView::DebugConsole)
+        && action(ui, Icon::Trash, "Clear") {
             if wb.panel_view == PanelView::Output {
                 let ch = wb.output_channel.clone();
                 wb.output.retain(|(c, _)| *c != ch);
@@ -76,7 +76,6 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
                 wb.debug.console.clear();
             }
         }
-    }
     let body = Rect::from_min_max(pos2(rect.min.x, tr.max.y), rect.max);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body.shrink2(vec2(0.0, 0.0))).id_salt("panel-body"));
     child.set_clip_rect(body);
@@ -254,7 +253,7 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
     let list_w = if wb.terminals.len() > 1 { 160.0 } else { 0.0 };
     if list_w > 0.0 {
         let lr = Rect::from_min_max(pos2(body.max.x - list_w, body.min.y), body.max);
-        ui.painter().vline(lr.min.x, lr.y_range(), Stroke::new(1.0, pal.panel_border));
+        ui.painter().vline(lr.min.x, lr.y_range(), Stroke::new(1.0_f32, pal.panel_border));
         for i in 0..wb.terminals.len() {
             let r = Rect::from_min_size(pos2(lr.min.x, lr.min.y + i as f32 * 22.0), vec2(list_w, 22.0));
             let resp = ui.interact(r, egui::Id::new(("term-tab", i)), Sense::click());
@@ -392,7 +391,7 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
             }
             let mut f = egui::TextFormat { font_id: font.clone(), color: fg, italics: cell.italic, ..Default::default() };
             if cell.underline {
-                f.underline = Stroke::new(1.0, fg);
+                f.underline = Stroke::new(1.0_f32, fg);
             }
             job.append(&s, 0.0, f);
             c = j;
@@ -407,7 +406,7 @@ fn terminal_view(wb: &mut Workbench, ui: &mut egui::Ui, body: Rect, title: Rect)
         if focused {
             painter.rect_filled(r, 0.0, pal.terminal_fg.gamma_multiply(0.8));
         } else {
-            painter.rect_stroke(r, 0.0, Stroke::new(1.0, pal.terminal_fg.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+            painter.rect_stroke(r, 0.0, Stroke::new(1.0_f32, pal.terminal_fg.gamma_multiply(0.6)), egui::StrokeKind::Inside);
         }
     }
 }

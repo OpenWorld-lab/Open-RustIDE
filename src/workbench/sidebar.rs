@@ -229,7 +229,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
             if selected || active_file {
                 ui.painter().rect_filled(r, 0.0, pal.list_active);
                 if selected && wb.focus == Focus::Other {
-                    ui.painter().rect_stroke(r.shrink(0.5), 0.0, Stroke::new(1.0, pal.focus), egui::StrokeKind::Inside);
+                    ui.painter().rect_stroke(r.shrink(0.5), 0.0, Stroke::new(1.0_f32, pal.focus), egui::StrokeKind::Inside);
                 }
             } else if resp.hovered() {
                 ui.painter().rect_filled(r, 0.0, pal.list_hover);
@@ -239,7 +239,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
             for d in 0..depth {
                 let gx = r.min.x + 8.0 + d as f32 * 8.0 + 8.0;
                 if resp.hovered() || ui.rect_contains_pointer(ui.max_rect()) {
-                    ui.painter().vline(gx, r.y_range(), Stroke::new(1.0, pal.indent_guide.gamma_multiply(0.7)));
+                    ui.painter().vline(gx, r.y_range(), Stroke::new(1.0_f32, pal.indent_guide.gamma_multiply(0.7)));
                 }
             }
             if is_dir {
@@ -479,7 +479,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
                 let f1 = egui::TextFormat { font_id: FontId::proportional(style::UI_FONT), color: pal.sidebar_fg, ..Default::default() };
                 let mut f2 = f1.clone();
                 if wb.search.show_replace && !wb.search.replace.is_empty() {
-                    f2.strikethrough = Stroke::new(1.0, pal.error);
+                    f2.strikethrough = Stroke::new(1.0_f32, pal.error);
                     f2.background = pal.gutter_deleted.gamma_multiply(0.35);
                     job.append(&pre, 0.0, f1.clone());
                     job.append(&hit, 0.0, f2);
@@ -661,12 +661,12 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
                 }
                 let x = r.min.x + 20.0;
                 if i + 1 < wb.scm.log.len() {
-                    ui.painter().vline(x, r.center().y..=r.max.y, Stroke::new(2.0, pal.list_highlight));
+                    ui.painter().vline(x, r.center().y..=r.max.y, Stroke::new(2.0_f32, pal.list_highlight));
                 }
                 if i > 0 {
-                    ui.painter().vline(x, r.min.y..=r.center().y, Stroke::new(2.0, pal.list_highlight));
+                    ui.painter().vline(x, r.min.y..=r.center().y, Stroke::new(2.0_f32, pal.list_highlight));
                 }
-                ui.painter().circle(pos2(x, r.center().y), 4.0, pal.sidebar_bg, Stroke::new(2.0, pal.list_highlight));
+                ui.painter().circle(pos2(x, r.center().y), 4.0, pal.sidebar_bg, Stroke::new(2.0_f32, pal.list_highlight));
                 let g = ui.painter().layout(c.message.clone(), FontId::proportional(style::UI_FONT), pal.sidebar_fg, r.width() - 140.0);
                 ui.painter().galley(pos2(x + 12.0, r.center().y - g.size().y / 2.0), g, pal.sidebar_fg);
                 ui.painter().text(pos2(r.max.x - 8.0, r.center().y), Align2::RIGHT_CENTER, &c.author, FontId::proportional(11.5), pal.desc);
@@ -798,8 +798,8 @@ fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, re
     let x = r.min.x + 8.0 + depth as f32 * 12.0;
     icons::paint(ui.painter(), Rect::from_center_size(pos2(x + 6.0, r.center().y), vec2(12.0, 12.0)), if expanded { Icon::ChevronDown } else { Icon::ChevronRight }, pal.sidebar_fg);
     ui.painter().text(pos2(x + 16.0, r.center().y), Align2::LEFT_CENTER, name, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
-    if resp.clicked() && depth > 0 {
-        if !wb.debug.expanded.remove(&reference) {
+    if resp.clicked() && depth > 0
+        && !wb.debug.expanded.remove(&reference) {
             wb.debug.expanded.insert(reference);
             if !wb.debug.variables.contains_key(&reference) {
                 if let Some(c) = wb.debug.client.as_mut() {
@@ -807,7 +807,6 @@ fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, re
                 }
             }
         }
-    }
     if !expanded {
         return;
     }

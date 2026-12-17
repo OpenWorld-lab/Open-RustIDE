@@ -133,7 +133,7 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
         let cc = Rect::from_center_size(r.center(), vec2(cw, 22.0));
         if cc.min.x > r.min.x + 520.0 {
             let resp = ui.interact(cc, egui::Id::new("command-center"), Sense::click());
-            ui.painter().rect(cc, 6.0, if resp.hovered() { pal.list_hover } else { pal.input_bg.gamma_multiply(0.6) }, Stroke::new(1.0, pal.widget_border), egui::StrokeKind::Inside);
+            ui.painter().rect(cc, 6.0, if resp.hovered() { pal.list_hover } else { pal.input_bg.gamma_multiply(0.6) }, Stroke::new(1.0_f32, pal.widget_border), egui::StrokeKind::Inside);
             icons::paint(ui.painter(), Rect::from_center_size(pos2(cc.min.x + 16.0, cc.center().y), vec2(14.0, 14.0)), Icon::Search, pal.desc);
             let name = wb.folder.as_ref().and_then(|f| f.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Ferrite".into());
             ui.painter().text(cc.center(), Align2::CENTER_CENTER, name, FontId::proportional(12.5), pal.title_fg);
@@ -166,7 +166,7 @@ pub fn activity_bar(wb: &mut Workbench, ctx: &egui::Context) {
             let resp = ui.interact(a, egui::Id::new(("activity", i)), Sense::click()).on_hover_text(tip);
             let active = wb.sidebar_visible && wb.view == view;
             if active {
-                ui.painter().vline(a.min.x + 1.0, a.y_range(), Stroke::new(2.0, pal.activity_border));
+                ui.painter().vline(a.min.x + 1.0, a.y_range(), Stroke::new(2.0_f32, pal.activity_border));
             }
             let col = if active || resp.hovered() { pal.activity_fg } else { pal.activity_inactive };
             icons::paint(ui.painter(), Rect::from_center_size(a.center(), vec2(24.0, 24.0)), icon, col);
@@ -216,10 +216,10 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
     let fg = if wb.debug.active() { pal.button_fg } else { pal.status_fg };
     egui::TopBottomPanel::bottom("statusbar").exact_height(style::STATUSBAR_HEIGHT).frame(egui::Frame::NONE.fill(bg)).show_separator_line(false).show(ctx, |ui| {
         let r = ui.max_rect();
-        ui.painter().hline(r.x_range(), r.min.y, Stroke::new(1.0, pal.panel_border));
+        ui.painter().hline(r.x_range(), r.min.y, Stroke::new(1.0_f32, pal.panel_border));
         let font = FontId::proportional(style::STATUSBAR_FONT);
         let pending: std::cell::RefCell<Vec<Action>> = Default::default();
-        let mut item = |ui: &mut egui::Ui, x: &mut f32, right: bool, text: String, tip: &str, cmd: Option<&str>| {
+        let item = |ui: &mut egui::Ui, x: &mut f32, right: bool, text: String, tip: &str, cmd: Option<&str>| {
             let g = ui.painter().layout_no_wrap(text.clone(), font.clone(), fg);
             let w = g.size().x + 16.0;
             let rr = if right { Rect::from_min_size(pos2(*x - w, r.min.y), vec2(w, r.height())) } else { Rect::from_min_size(pos2(*x, r.min.y), vec2(w, r.height())) };
@@ -401,7 +401,7 @@ pub fn notifications(wb: &mut Workbench, ctx: &egui::Context) {
         let h = 56.0;
         y -= h + 6.0;
         egui::Area::new(egui::Id::new(("toast", i))).fixed_pos(pos2(screen.max.x - 460.0, y)).order(egui::Order::Foreground).show(ctx, |ui| {
-            egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0, pal.widget_border)).corner_radius(4).inner_margin(10).show(ui, |ui| {
+            egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(4).inner_margin(10).show(ui, |ui| {
                 ui.set_width(430.0);
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());

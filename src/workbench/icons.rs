@@ -31,8 +31,6 @@ pub enum Icon {
     Error,
     Warning,
     Info,
-    Bell,
-    Branch,
     Sync,
     Remote,
     Maximize,
@@ -60,7 +58,7 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             p.circle_stroke(at(-1.5, -1.5), 5.0 * u, st);
             line(at(2.2, 2.2), at(7.0, 7.0));
         }
-        Icon::Scm | Icon::Branch => {
+        Icon::Scm => {
             p.circle_stroke(at(-4.0, -6.0), 1.8 * u, st);
             p.circle_stroke(at(-4.0, 6.0), 1.8 * u, st);
             p.circle_stroke(at(4.0, -3.0), 1.8 * u, st);
@@ -175,10 +173,6 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             p.circle_stroke(c, 6.0 * u, st);
             line(at(0.0, -1.0), at(0.0, 4.0));
             p.circle_filled(at(0.0, -3.5), 0.8 * u, color);
-        }
-        Icon::Bell => {
-            p.add(Shape::line(vec![at(-6.0, 4.0), at(-4.0, 2.0), at(-4.0, -3.0), at(0.0, -6.0), at(4.0, -3.0), at(4.0, 2.0), at(6.0, 4.0), at(-6.0, 4.0)], st));
-            line(at(-1.5, 6.0), at(1.5, 6.0));
         }
         Icon::Remote => {
             p.add(Shape::line(vec![at(-6.0, -1.0), at(-2.0, -5.0)], st));

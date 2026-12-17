@@ -146,7 +146,7 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
     let mut chosen: Option<Action> = None;
     let mut close = esc;
     egui::Area::new(egui::Id::new("quick-input")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
-        egui::Frame::NONE.fill(pal.quick_input_bg).stroke(Stroke::new(1.0, pal.widget_border)).corner_radius(6).inner_margin(6).show(ui, |ui| {
+        egui::Frame::NONE.fill(pal.quick_input_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(6).inner_margin(6).show(ui, |ui| {
             ui.set_width(w - 12.0);
             let q = wb.quick.as_mut().unwrap();
             if let Some(t) = &q.title {
@@ -186,7 +186,7 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
                     let gw = g.size().x;
                     ui.painter().galley(pos2(r.min.x + 8.0, r.center().y - g.size().y / 2.0), g, pal.fg);
                     if !detail.is_empty() {
-                        let right_aligned = label.len() > 0 && detail.contains('+');
+                        let right_aligned = !label.is_empty() && detail.contains('+');
                         if right_aligned {
                             ui.painter().text(pos2(r.max.x - 8.0, r.center().y), Align2::RIGHT_CENTER, detail, FontId::proportional(12.0), pal.desc);
                         } else {

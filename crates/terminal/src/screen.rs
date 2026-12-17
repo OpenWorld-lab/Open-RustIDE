@@ -30,6 +30,9 @@ impl Default for Cell {
     }
 }
 
+/// Main screen lines and cursor, kept while the alternate screen is active.
+type SavedScreen = (Vec<Vec<Cell>>, (usize, usize));
+
 pub struct Screen {
     pub cols: usize,
     pub rows: usize,
@@ -41,7 +44,7 @@ pub struct Screen {
     pen: Cell,
     top: usize,
     bottom: usize,
-    alt: Option<(Vec<Vec<Cell>>, (usize, usize))>,
+    alt: Option<SavedScreen>,
     pending_wrap: bool,
     pub title: String,
     pub cursor_visible: bool,

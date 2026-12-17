@@ -19,7 +19,7 @@ pub mod sidebar;
 pub mod style;
 
 use document::{detect_indentation, Document};
-use eframe::egui::{self, Color32, Context, Event, Key, Modifiers};
+use eframe::egui::{self, Color32, Context, Event, Key};
 use ferrite_config::{paths, KeyCombo, Keybindings, Settings};
 use ferrite_extensions::theme::Theme;
 use ferrite_extensions::Extension;
@@ -111,6 +111,9 @@ pub struct TermTab {
     pub scroll_offset: usize,
 }
 
+/// Line comment and block comment (open, close) of a language.
+type CommentTokens = (Option<String>, Option<(String, String)>);
+
 pub struct Workbench {
     pub settings: Settings,
     pub keybindings: Keybindings,
@@ -158,7 +161,6 @@ pub struct Workbench {
     pub line_height: f32,
     pub char_width: f32,
     pub zoom_level: f32,
-    pub start: Instant,
     pub last_activity: Instant,
     pub settings_query: String,
     pub keybindings_query: String,
@@ -235,7 +237,6 @@ impl Workbench {
             line_height: 19.0,
             char_width: 8.0,
             zoom_level: 0.0,
-            start: Instant::now(),
             last_activity: Instant::now(),
             settings_query: String::new(),
             keybindings_query: String::new(),
@@ -393,13 +394,13 @@ impl Workbench {
         let mut v = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
         v.panel_fill = p.sidebar_bg;
         v.window_fill = p.widget_bg;
-        v.window_stroke = egui::Stroke::new(1.0, p.widget_border);
+        v.window_stroke = egui::Stroke::new(1.0_f32, p.widget_border);
         v.extreme_bg_color = p.input_bg;
         v.override_text_color = Some(p.fg);
         v.selection.bg_fill = p.selection;
-        v.selection.stroke = egui::Stroke::new(1.0, p.fg);
+        v.selection.stroke = egui::Stroke::new(1.0_f32, p.fg);
         v.hyperlink_color = p.list_highlight;
-        v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, p.widget_border);
+        v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, p.widget_border);
         v.widgets.inactive.weak_bg_fill = p.input_bg;
         v.widgets.inactive.bg_fill = p.input_bg;
         v.widgets.hovered.weak_bg_fill = p.list_hover;
@@ -597,7 +598,7 @@ impl Workbench {
         self.explorer_selected = Some(path);
     }
 
-    fn lang_comment_override(&self, lang: &str) -> Option<(Option<String>, Option<(String, String)>)> {
+    fn lang_comment_override(&self, lang: &str) -> Option<CommentTokens> {
         for e in &self.extensions {
             for l in &e.languages {
                 if l.id == lang && (l.line_comment.is_some() || l.block_comment.is_some()) {
@@ -698,7 +699,7 @@ impl Workbench {
         if trim {
             d.ed.trim_trailing_whitespace();
         }
-        if final_nl && !d.ed.model.text().ends_with('\n') && d.ed.model.buffer.len() > 0 {
+        if final_nl && !d.ed.model.text().ends_with('\n') && !d.ed.model.buffer.is_empty() {
             let len = d.ed.model.buffer.len();
             d.ed.replace_ranges(vec![(len, len, "\n".into())]);
         }
@@ -1035,10 +1036,6 @@ pub fn key_name(k: Key) -> Option<String> {
     Some(n.to_string())
 }
 
-pub fn mods_of(m: &Modifiers) -> (bool, bool, bool) {
-    (m.ctrl || m.mac_cmd, m.shift, m.alt)
-}
-
 impl eframe::App for Workbench {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.frame += 1;
@@ -1150,7 +1147,7 @@ impl Workbench {
             child.set_clip_rect(r);
             editor_view::group_ui(self, &mut child, gi);
             if gi > 0 {
-                ui.painter().vline(r.min.x, r.y_range(), egui::Stroke::new(1.0, self.pal.panel_border));
+                ui.painter().vline(r.min.x, r.y_range(), egui::Stroke::new(1.0_f32, self.pal.panel_border));
             }
         }
         if self.panel_visible {
@@ -1168,7 +1165,7 @@ impl Workbench {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(pr).id_salt("panel"));
             child.set_clip_rect(pr);
             panel::show(self, &mut child);
-            ui.painter().hline(pr.x_range(), pr.min.y, egui::Stroke::new(1.0, self.pal.panel_border));
+            ui.painter().hline(pr.x_range(), pr.min.y, egui::Stroke::new(1.0_f32, self.pal.panel_border));
         }
     }
 

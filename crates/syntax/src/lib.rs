@@ -138,14 +138,7 @@ fn lang(id: &str) -> Option<Lang> {
 }
 
 fn starts(line: &[char], i: usize, pat: &str) -> bool {
-    let mut k = i;
-    for p in pat.chars() {
-        if line.get(k) != Some(&p) {
-            return false;
-        }
-        k += 1;
-    }
-    true
+    pat.chars().enumerate().all(|(k, p)| line.get(i + k) == Some(&p))
 }
 
 /// Tokenizes one line from `state`; returns tokens and the state at the end of the line.
@@ -191,7 +184,7 @@ pub fn tokenize_line(language: &str, line: &str, state: State) -> (Vec<Token>, S
             }
         }
         State::RawStr(h) => {
-            let close: String = std::iter::once('"').chain(std::iter::repeat('#').take(h as usize)).collect();
+            let close: String = std::iter::once('"').chain(std::iter::repeat_n('#', h as usize)).collect();
             let mut j = 0;
             while j < n && !starts(&chars, j, &close) {
                 j += 1;
@@ -242,7 +235,7 @@ pub fn tokenize_line(language: &str, line: &str, state: State) -> (Vec<Token>, S
                 j += 1;
             }
             if chars.get(j) == Some(&'"') {
-                let close: String = std::iter::once('"').chain(std::iter::repeat('#').take(h as usize)).collect();
+                let close: String = std::iter::once('"').chain(std::iter::repeat_n('#', h as usize)).collect();
                 let s = i;
                 j += 1;
                 while j < n && !starts(&chars, j, &close) {
