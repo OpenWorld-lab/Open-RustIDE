@@ -1047,7 +1047,7 @@ fn completion_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
     let items = cmp.items.clone();
     let mut accept: Option<usize> = None;
     egui::Area::new(egui::Id::new("suggest")).fixed_pos(pos).order(egui::Order::Foreground).show(ui.ctx(), |ui| {
-        egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(3).show(ui, |ui| {
+        egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(style::RADIUS_CONTROL).show(ui, |ui| {
             ui.set_width(430.0);
             let row = 22.0;
             let visible = 12usize;
@@ -1105,7 +1105,7 @@ fn hover_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
     let text = h.text.clone();
     let at = pos2(h.at.x, h.at.y + 8.0);
     egui::Area::new(egui::Id::new("hover")).fixed_pos(at).order(egui::Order::Tooltip).show(ui.ctx(), |ui| {
-        egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).inner_margin(8).corner_radius(3).show(ui, |ui| {
+        egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).inner_margin(8).corner_radius(style::RADIUS_CONTROL).show(ui, |ui| {
             ui.set_max_width(560.0);
             egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
                 let mut in_code = false;

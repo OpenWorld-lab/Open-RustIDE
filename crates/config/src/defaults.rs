@@ -71,7 +71,7 @@ pub fn registry() -> Vec<SettingDef> {
         s!("terminal.integrated.fontSize", 0, "Terminal font size (0 = editor's)."),
         s!("terminal.integrated.defaultProfile.windows", "PowerShell", "Shell on Windows.", ["PowerShell", "Command Prompt", "Git Bash"]),
         s!("terminal.integrated.cursorBlinking", false, "Blink the terminal cursor."),
-        s!("workbench.colorTheme", "Dark 2026", "Color theme."),
+        s!("workbench.colorTheme", "Open World Escuro", "Color theme."),
         s!("workbench.editor.enablePreview", true, "Single-click opens a preview tab."),
         s!("workbench.sideBar.location", "left", "Side bar position.", ["left", "right"]),
         s!("workbench.statusBar.visible", true, "Show the status bar."),

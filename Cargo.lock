@@ -2514,6 +2514,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustide-protocol-tests"
+version = "0.1.0"
+dependencies = [
+ "rustide-dap",
+ "rustide-lsp",
+ "rustide-rpc",
+ "serde_json",
+]
+
+[[package]]
 name = "rustide-rpc"
 version = "0.1.0"
 dependencies = [

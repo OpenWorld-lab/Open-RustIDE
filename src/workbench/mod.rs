@@ -361,7 +361,7 @@ impl Workbench {
     }
 
     pub fn theme_labels(&self) -> Vec<(String, Option<(PathBuf, String)>)> {
-        let mut v = vec![("Dark 2026".to_string(), None), ("Light 2026".to_string(), None)];
+        let mut v = vec![("Open World Escuro".to_string(), None), ("Open World Claro".to_string(), None)];
         for e in &self.extensions {
             for t in &e.themes {
                 v.push((t.label.clone(), Some((t.path.clone(), t.ui_theme.clone()))));
@@ -372,8 +372,8 @@ impl Workbench {
 
     pub fn set_theme(&mut self, name: &str) {
         let theme = match name {
-            "Light 2026" | "Light Modern" | "Default Light Modern" => Theme::default_light(),
-            "Dark 2026" | "Dark Modern" | "Default Dark Modern" | "" => Theme::default_dark(),
+            "Open World Claro" | "Light 2026" | "Light Modern" | "Default Light Modern" => Theme::default_light(),
+            "Open World Escuro" | "Dark 2026" | "Dark Modern" | "Default Dark Modern" | "" => Theme::default_dark(),
             other => match self.theme_labels().into_iter().find(|(l, _)| l == other) {
                 Some((label, Some((path, ui)))) => match Theme::load_file(&path, &label, &ui) {
                     Ok(t) => t,
@@ -405,9 +405,15 @@ impl Workbench {
         v.widgets.inactive.bg_fill = p.input_bg;
         v.widgets.hovered.weak_bg_fill = p.list_hover;
         v.widgets.active.weak_bg_fill = p.list_active;
-        v.window_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(90) };
+        // Open World shapes and shadows (Open-Build brand/tokens.json).
+        let shadow_alpha = if p.dark { 150 } else { 40 };
+        v.window_shadow = egui::epaint::Shadow { offset: [0, 14], blur: 36, spread: 0, color: Color32::from_black_alpha(shadow_alpha) };
         v.popup_shadow = v.window_shadow;
-        v.menu_corner_radius = egui::CornerRadius::same(4);
+        v.window_corner_radius = egui::CornerRadius::same(style::RADIUS_CARD);
+        v.menu_corner_radius = egui::CornerRadius::same(style::RADIUS_POPOVER);
+        for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+            w.corner_radius = egui::CornerRadius::same(style::RADIUS_BUTTON);
+        }
         ctx.set_visuals(v);
         ctx.style_mut(|s| {
             s.spacing.item_spacing = egui::vec2(6.0, 3.0);

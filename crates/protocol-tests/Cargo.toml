@@ -1,0 +1,15 @@
+[package]
+name = "rustide-protocol-tests"
+description = "Scripted LSP and DAP servers, and the tests that drive the real clients against them"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+rustide-rpc.workspace = true
+
+[dev-dependencies]
+rustide-lsp.workspace = true
+rustide-dap.workspace = true

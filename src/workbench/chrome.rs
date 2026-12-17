@@ -22,8 +22,7 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
         let r = ui.max_rect();
         ui.horizontal_centered(|ui| {
             ui.add_space(8.0);
-            ui.painter().rect_filled(Rect::from_center_size(pos2(r.min.x + 18.0, r.center().y), vec2(16.0, 16.0)), 3.0, pal.list_highlight);
-            ui.painter().text(pos2(r.min.x + 18.0, r.center().y), Align2::CENTER_CENTER, "F", FontId::proportional(11.0), pal.button_fg);
+            paint_mark(ui.painter(), Rect::from_center_size(pos2(r.min.x + 18.0, r.center().y), vec2(18.0, 18.0)));
             ui.add_space(26.0);
             ui.style_mut().visuals.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
             ui.menu_button("File", |ui| {
@@ -401,7 +400,7 @@ pub fn notifications(wb: &mut Workbench, ctx: &egui::Context) {
         let h = 56.0;
         y -= h + 6.0;
         egui::Area::new(egui::Id::new(("toast", i))).fixed_pos(pos2(screen.max.x - 460.0, y)).order(egui::Order::Foreground).show(ctx, |ui| {
-            egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(4).inner_margin(10).show(ui, |ui| {
+            egui::Frame::NONE.fill(pal.widget_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(style::RADIUS_POPOVER).inner_margin(12).show(ui, |ui| {
                 ui.set_width(430.0);
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
@@ -411,4 +410,24 @@ pub fn notifications(wb: &mut Workbench, ctx: &egui::Context) {
             });
         });
     }
+}
+
+/// Draws the Open RustIDE mark (see `brand.rs`) as vector shapes in `r`.
+fn paint_mark(p: &egui::Painter, r: Rect) {
+    use crate::brand::{BRACKETS, CANVAS, CORNER, CREAM, CURSOR, CYAN, INK, STROKE};
+    let k = r.width() / CANVAS;
+    let at = |(x, y): (f32, f32)| pos2(r.min.x + x * k, r.min.y + y * k);
+    let rgb = |c: [u8; 3]| egui::Color32::from_rgb(c[0], c[1], c[2]);
+    p.rect_filled(r, CORNER * k, rgb(CREAM));
+    let capsule = |a: (f32, f32), b: (f32, f32), c: egui::Color32| {
+        p.line_segment([at(a), at(b)], Stroke::new(STROKE * k, c));
+        p.circle_filled(at(a), STROKE * k / 2.0, c);
+        p.circle_filled(at(b), STROKE * k / 2.0, c);
+    };
+    for l in BRACKETS {
+        for s in l.windows(2) {
+            capsule(s[0], s[1], rgb(INK));
+        }
+    }
+    capsule(CURSOR[0], CURSOR[1], rgb(CYAN));
 }

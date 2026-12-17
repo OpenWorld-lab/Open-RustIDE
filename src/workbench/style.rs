@@ -4,6 +4,11 @@
 use eframe::egui::Color32;
 use rustide_extensions::theme::Theme;
 
+/// Corner radii of the Open World family (Open-Build `brand/BRAND.md`, "Formas").
+pub const RADIUS_CARD: u8 = 16;
+pub const RADIUS_POPOVER: u8 = 14;
+pub const RADIUS_CONTROL: u8 = 10;
+pub const RADIUS_BUTTON: u8 = 8;
 pub const ACTIVITYBAR_WIDTH: f32 = 48.0;
 pub const ACTIVITY_ACTION_HEIGHT: f32 = 48.0;
 pub const STATUSBAR_HEIGHT: f32 = 22.0;

@@ -38,7 +38,7 @@ path = "src/main.rs"
 [dependencies]
 eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 rfd = "0.15"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
 serde_json.workspace = true
 regex.workspace = true
 rustide-text.workspace = true

@@ -339,7 +339,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
 }
 
 pub fn primary_button(ui: &mut egui::Ui, pal: &Palette, text: &str) -> bool {
-    let b = egui::Button::new(RichText::new(text).color(pal.button_fg)).fill(pal.button_bg).min_size(vec2(ui.available_width().min(260.0), 26.0)).corner_radius(2);
+    let b = egui::Button::new(RichText::new(text).color(pal.button_fg)).fill(pal.button_bg).min_size(vec2(ui.available_width().min(260.0), 30.0)).corner_radius(style::RADIUS_BUTTON);
     ui.add(b).clicked()
 }
 

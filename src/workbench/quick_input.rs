@@ -146,7 +146,7 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
     let mut chosen: Option<Action> = None;
     let mut close = esc;
     egui::Area::new(egui::Id::new("quick-input")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
-        egui::Frame::NONE.fill(pal.quick_input_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(6).inner_margin(6).show(ui, |ui| {
+        egui::Frame::NONE.fill(pal.quick_input_bg).stroke(Stroke::new(1.0_f32, pal.widget_border)).corner_radius(super::style::RADIUS_POPOVER).inner_margin(8).show(ui, |ui| {
             ui.set_width(w - 12.0);
             let q = wb.quick.as_mut().unwrap();
             if let Some(t) = &q.title {
