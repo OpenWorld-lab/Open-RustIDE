@@ -21,7 +21,7 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
     let mut x = tr.min.x + 12.0;
     let problems = wb.problems.values().map(|v| v.len()).sum::<usize>();
     for (view, label) in
-        [(PanelView::Problems, "PROBLEMS"), (PanelView::Output, "OUTPUT"), (PanelView::DebugConsole, "DEBUG CONSOLE"), (PanelView::Terminal, "TERMINAL")]
+        [(PanelView::Problems, "PROBLEMS"), (PanelView::Output, "OUTPUT"), (PanelView::DebugConsole, "CONSOLE DE DEPURAÇÃO"), (PanelView::Terminal, "TERMINAL")]
     {
         let g = ui.painter().layout_no_wrap(label.into(), FontId::proportional(11.0), pal.fg);
         let extra = if view == PanelView::Problems && problems > 0 { 24.0 } else { 0.0 };
@@ -55,21 +55,21 @@ pub fn show(wb: &mut Workbench, ui: &mut egui::Ui) {
         icons::paint(ui.painter(), b.shrink(4.0), icon, pal.fg);
         r.clicked()
     };
-    if action(ui, Icon::Close, "Hide Panel") {
+    if action(ui, Icon::Close, "Esconder painel") {
         wb.panel_visible = false;
     }
-    if action(ui, Icon::Maximize, "Maximize Panel Size") {
+    if action(ui, Icon::Maximize, "Maximizar painel") {
         wb.panel_maximized = !wb.panel_maximized;
     }
     if wb.panel_view == PanelView::Terminal {
-        if action(ui, Icon::Trash, "Kill Terminal") {
+        if action(ui, Icon::Trash, "Fechar terminal") {
             wb.actions.push(Action::Run("workbench.action.terminal.kill".into(), None));
         }
-        if action(ui, Icon::Plus, "New Terminal (Ctrl+Shift+`)") {
+        if action(ui, Icon::Plus, "Novo terminal (Ctrl+Shift+`)") {
             wb.actions.push(Action::Run("workbench.action.terminal.new".into(), None));
         }
     }
-    if (wb.panel_view == PanelView::Output || wb.panel_view == PanelView::DebugConsole) && action(ui, Icon::Trash, "Clear") {
+    if (wb.panel_view == PanelView::Output || wb.panel_view == PanelView::DebugConsole) && action(ui, Icon::Trash, "Limpar") {
         if wb.panel_view == PanelView::Output {
             let ch = wb.output_channel.clone();
             wb.output.retain(|(c, _)| *c != ch);
@@ -94,7 +94,7 @@ fn problems_view(wb: &mut Workbench, ui: &mut egui::Ui) {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.add_space(20.0);
-            ui.label(RichText::new("No problems have been detected in the workspace.").color(pal.desc));
+            ui.label(RichText::new("Nenhum problema no projeto.").color(pal.desc));
         });
         return;
     }
@@ -197,7 +197,7 @@ fn debug_console(wb: &mut Workbench, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.add_space(8.0);
         ui.label(RichText::new("›").color(pal.list_highlight));
-        let hint = if wb.debug.active() { "Evaluate expression" } else { "Start a debug session to evaluate expressions" };
+        let hint = if wb.debug.active() { "Avaliar expressão" } else { "Inicie a depuração para avaliar expressões" };
         let te = ui.add(egui::TextEdit::singleline(&mut wb.debug.repl_input).hint_text(hint).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace));
         if te.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !wb.debug.repl_input.is_empty() {
             let expr = std::mem::take(&mut wb.debug.repl_input);
@@ -226,7 +226,7 @@ impl Workbench {
                 self.focus = Focus::Terminal;
                 self.terminal_focus_request = true;
             }
-            Err(e) => self.notify(super::Severity::Error, &format!("The terminal process failed to launch: {e}")),
+            Err(e) => self.notify(super::Severity::Error, &format!("O terminal não abriu: {e}")),
         }
     }
 

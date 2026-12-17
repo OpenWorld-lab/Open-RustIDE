@@ -92,20 +92,23 @@ impl Workbench {
         if cmd.is_empty() || rustide_rpc::which(&cmd[0]).is_none() && !Path::new(&cmd[0]).exists() {
             self.lsp.failed.insert(key.clone());
             self.log(
-                "Language Servers",
-                &format!("No language server for '{key}': '{}' was not found on PATH (set \"lsp.servers\").", cmd.first().cloned().unwrap_or_default()),
+                "Servidores de linguagem",
+                &format!(
+                    "Sem servidor de linguagem para '{key}': '{}' não está no PATH (indique em \"lsp.servers\").",
+                    cmd.first().cloned().unwrap_or_default()
+                ),
             );
             return false;
         }
         match LspClient::start(&key, &cmd, &root) {
             Ok(c) => {
-                self.log("Language Servers", &format!("Starting {} for {key}", cmd.join(" ")));
+                self.log("Servidores de linguagem", &format!("Iniciando {} para {key}", cmd.join(" ")));
                 self.lsp.clients.insert(key, c);
                 true
             }
             Err(e) => {
                 self.lsp.failed.insert(key.clone());
-                self.notify(Severity::Warning, &format!("Could not start the {key} language server: {e}"));
+                self.notify(Severity::Warning, &format!("Não deu para iniciar o servidor de linguagem de {key}: {e}"));
                 false
             }
         }
@@ -154,7 +157,7 @@ impl Workbench {
         match e {
             LspEvent::Ready { server } => {
                 self.lsp.ready.insert(lang.to_string());
-                self.log("Language Servers", &format!("{server} is ready ({lang})"));
+                self.log("Servidores de linguagem", &format!("{server} is ready ({lang})"));
             }
             LspEvent::Diagnostics { path, diagnostics } => {
                 let key = std::fs::canonicalize(&path).map(|p| rustide_git::strip_unc(&p)).unwrap_or(path);
@@ -194,7 +197,7 @@ impl Workbench {
                     let pos = self.lsp_to_pos(&l.path, l.range.start);
                     self.actions.push(Action::Open { path: l.path.clone(), pos: Some(pos), preview: false });
                 } else if locs.is_empty() {
-                    self.status("No results found");
+                    self.status("Nada encontrado");
                 } else {
                     let items = locs
                         .iter()
@@ -231,7 +234,7 @@ impl Workbench {
                         self.apply_lsp_edits(id, &edits);
                     }
                 }
-                self.status(&format!("Rename made {n} edits"));
+                self.status(&format!("Renomear fez {n} alterações"));
             }
             LspEvent::Symbols { path, symbols } => {
                 self.symbols_doc = self.find_doc_by_path(&path);
@@ -247,13 +250,13 @@ impl Workbench {
                             action: Action::Open { path: path.clone(), pos: Some(Position::new(s.range.start.0, s.range.start.1)), preview: false },
                         })
                         .collect();
-                    self.open_picker("Go to Symbol in Editor", items);
+                    self.open_picker("Ir para o símbolo", items);
                 }
             }
-            LspEvent::Log(l) => self.log("Language Servers", &l),
+            LspEvent::Log(l) => self.log("Servidores de linguagem", &l),
             LspEvent::Progress(p) => self.lsp.progress = p,
             LspEvent::Exited(name) => {
-                self.log("Language Servers", &format!("{name} exited"));
+                self.log("Servidores de linguagem", &format!("{name} exited"));
                 self.lsp.ready.remove(lang);
             }
         }
@@ -360,7 +363,7 @@ impl Workbench {
             (d.ed.options.tab_size, d.ed.options.insert_spaces)
         };
         let Some(cl) = self.lsp.client(&lang) else {
-            self.status(&format!("No language server is running for {lang}"));
+            self.status(&format!("Nenhum servidor de linguagem rodando para {lang}"));
             return;
         };
         match what {

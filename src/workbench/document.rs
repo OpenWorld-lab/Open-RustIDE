@@ -75,7 +75,7 @@ impl Document {
         ed.block_comment = bc.map(|(a, b)| (a.to_string(), b.to_string()));
         let disk_mtime = path.as_deref().and_then(mtime);
         Document {
-            untitled: format!("Untitled-{id}"),
+            untitled: format!("Sem título-{id}"),
             path,
             ed,
             language: language.into(),
@@ -164,16 +164,16 @@ pub fn language_name(id: &str) -> String {
         "json" => "JSON".into(),
         "jsonc" => "JSON with Comments".into(),
         "markdown" => "Markdown".into(),
-        "plaintext" => "Plain Text".into(),
+        "plaintext" => "Texto simples".into(),
         "cpp" => "C++".into(),
         "csharp" => "C#".into(),
-        "shellscript" => "Shell Script".into(),
+        "shellscript" => "Script de shell".into(),
         "powershell" => "PowerShell".into(),
         "toml" => "TOML".into(),
         "yaml" => "YAML".into(),
         "html" => "HTML".into(),
         "css" => "CSS".into(),
-        "go" => "Go".into(),
+        "go" => "Ir".into(),
         other => {
             let mut s = other.to_string();
             if let Some(f) = s.get_mut(0..1) {

@@ -27,106 +27,106 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
                 paint_mark(ui.painter(), Rect::from_center_size(pos2(r.min.x + 18.0, r.center().y), vec2(18.0, 18.0)));
                 ui.add_space(26.0);
                 ui.style_mut().visuals.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
-                ui.menu_button("File", |ui| {
-                    run(wb, ui, "New Text File", "workbench.action.files.newUntitledFile");
+                ui.menu_button("Arquivo", |ui| {
+                    run(wb, ui, "Novo arquivo de texto", "workbench.action.files.newUntitledFile");
                     ui.separator();
-                    run(wb, ui, "Open File...", "workbench.action.files.openFile");
-                    run(wb, ui, "Open Folder...", "workbench.action.files.openFolder");
-                    run(wb, ui, "Close Folder", "workbench.action.closeFolder");
+                    run(wb, ui, "Abrir arquivo...", "workbench.action.files.openFile");
+                    run(wb, ui, "Abrir pasta...", "workbench.action.files.openFolder");
+                    run(wb, ui, "Fechar pasta", "workbench.action.closeFolder");
                     ui.separator();
-                    run(wb, ui, "Save", "workbench.action.files.save");
-                    run(wb, ui, "Save As...", "workbench.action.files.saveAs");
-                    run(wb, ui, "Save All", "workbench.action.files.saveAll");
+                    run(wb, ui, "Salvar", "workbench.action.files.save");
+                    run(wb, ui, "Salvar como...", "workbench.action.files.saveAs");
+                    run(wb, ui, "Salvar todos", "workbench.action.files.saveAll");
                     ui.separator();
-                    run(wb, ui, "Settings", "workbench.action.openSettings");
-                    run(wb, ui, "Keyboard Shortcuts", "workbench.action.openGlobalKeybindings");
-                    run(wb, ui, "Color Theme", "workbench.action.selectTheme");
+                    run(wb, ui, "Configurações", "workbench.action.openSettings");
+                    run(wb, ui, "Atalhos de teclado", "workbench.action.openGlobalKeybindings");
+                    run(wb, ui, "Tema de cor", "workbench.action.selectTheme");
                     ui.separator();
-                    run(wb, ui, "Revert File", "workbench.action.files.revert");
-                    run(wb, ui, "Close Editor", "workbench.action.closeActiveEditor");
+                    run(wb, ui, "Voltar à versão salva", "workbench.action.files.revert");
+                    run(wb, ui, "Fechar editor", "workbench.action.closeActiveEditor");
                     ui.separator();
-                    run(wb, ui, "Exit", "workbench.action.quit");
+                    run(wb, ui, "Sair", "workbench.action.quit");
                 });
-                ui.menu_button("Edit", |ui| {
-                    run(wb, ui, "Undo", "undo");
-                    run(wb, ui, "Redo", "redo");
+                ui.menu_button("Editar", |ui| {
+                    run(wb, ui, "Desfazer", "undo");
+                    run(wb, ui, "Refazer", "redo");
                     ui.separator();
-                    run(wb, ui, "Find", "actions.find");
-                    run(wb, ui, "Replace", "editor.action.startFindReplaceAction");
-                    run(wb, ui, "Find in Files", "workbench.view.search");
+                    run(wb, ui, "Localizar", "actions.find");
+                    run(wb, ui, "Substituir", "editor.action.startFindReplaceAction");
+                    run(wb, ui, "Localizar nos arquivos", "workbench.view.search");
                     ui.separator();
-                    run(wb, ui, "Toggle Line Comment", "editor.action.commentLine");
+                    run(wb, ui, "Comentar linha", "editor.action.commentLine");
                 });
-                ui.menu_button("Selection", |ui| {
-                    run(wb, ui, "Select All", "editor.action.selectAll");
-                    run(wb, ui, "Expand Line Selection", "expandLineSelection");
+                ui.menu_button("Seleção", |ui| {
+                    run(wb, ui, "Selecionar tudo", "editor.action.selectAll");
+                    run(wb, ui, "Expandir seleção da linha", "expandLineSelection");
                     ui.separator();
-                    run(wb, ui, "Copy Line Up", "editor.action.copyLinesUpAction");
-                    run(wb, ui, "Copy Line Down", "editor.action.copyLinesDownAction");
-                    run(wb, ui, "Move Line Up", "editor.action.moveLinesUpAction");
-                    run(wb, ui, "Move Line Down", "editor.action.moveLinesDownAction");
+                    run(wb, ui, "Copiar linha para cima", "editor.action.copyLinesUpAction");
+                    run(wb, ui, "Copiar linha para baixo", "editor.action.copyLinesDownAction");
+                    run(wb, ui, "Mover linha para cima", "editor.action.moveLinesUpAction");
+                    run(wb, ui, "Mover linha para baixo", "editor.action.moveLinesDownAction");
                     ui.separator();
-                    run(wb, ui, "Add Cursor Above", "editor.action.insertCursorAbove");
-                    run(wb, ui, "Add Cursor Below", "editor.action.insertCursorBelow");
-                    run(wb, ui, "Add Next Occurrence", "editor.action.addSelectionToNextFindMatch");
+                    run(wb, ui, "Adicionar cursor acima", "editor.action.insertCursorAbove");
+                    run(wb, ui, "Adicionar cursor abaixo", "editor.action.insertCursorBelow");
+                    run(wb, ui, "Adicionar próxima ocorrência", "editor.action.addSelectionToNextFindMatch");
                 });
-                ui.menu_button("View", |ui| {
-                    run(wb, ui, "Command Palette...", "workbench.action.showCommands");
+                ui.menu_button("Exibir", |ui| {
+                    run(wb, ui, "Paleta de comandos...", "workbench.action.showCommands");
                     ui.separator();
-                    run(wb, ui, "Explorer", "workbench.view.explorer");
-                    run(wb, ui, "Search", "workbench.view.search");
-                    run(wb, ui, "Source Control", "workbench.view.scm");
-                    run(wb, ui, "Run", "workbench.view.debug");
-                    run(wb, ui, "Extensions", "workbench.view.extensions");
+                    run(wb, ui, "Explorador", "workbench.view.explorer");
+                    run(wb, ui, "Buscar", "workbench.view.search");
+                    run(wb, ui, "Controle de versão", "workbench.view.scm");
+                    run(wb, ui, "Rodar", "workbench.view.debug");
+                    run(wb, ui, "Extensões", "workbench.view.extensions");
                     ui.separator();
-                    run(wb, ui, "Problems", "workbench.actions.view.problems");
-                    run(wb, ui, "Output", "workbench.action.output.toggleOutput");
+                    run(wb, ui, "Problemas", "workbench.actions.view.problems");
+                    run(wb, ui, "Saída", "workbench.action.output.toggleOutput");
                     run(wb, ui, "Terminal", "workbench.action.terminal.toggleTerminal");
                     ui.separator();
-                    run(wb, ui, "Toggle Primary Side Bar", "workbench.action.toggleSidebarVisibility");
-                    run(wb, ui, "Toggle Panel", "workbench.action.togglePanel");
-                    run(wb, ui, "Split Editor", "workbench.action.splitEditor");
-                    run(wb, ui, "Toggle Word Wrap", "editor.action.toggleWordWrap");
-                    run(wb, ui, "Toggle Minimap", "editor.action.toggleMinimap");
+                    run(wb, ui, "Mostrar ou esconder barra lateral", "workbench.action.toggleSidebarVisibility");
+                    run(wb, ui, "Mostrar ou esconder painel", "workbench.action.togglePanel");
+                    run(wb, ui, "Dividir editor", "workbench.action.splitEditor");
+                    run(wb, ui, "Quebra de linha", "editor.action.toggleWordWrap");
+                    run(wb, ui, "Mostrar ou esconder minimapa", "editor.action.toggleMinimap");
                     ui.separator();
-                    run(wb, ui, "Zoom In", "workbench.action.zoomIn");
-                    run(wb, ui, "Zoom Out", "workbench.action.zoomOut");
-                    run(wb, ui, "Reset Zoom", "workbench.action.zoomReset");
+                    run(wb, ui, "Aumentar zoom", "workbench.action.zoomIn");
+                    run(wb, ui, "Diminuir zoom", "workbench.action.zoomOut");
+                    run(wb, ui, "Zoom normal", "workbench.action.zoomReset");
                 });
-                ui.menu_button("Go", |ui| {
-                    run(wb, ui, "Go to File...", "workbench.action.quickOpen");
-                    run(wb, ui, "Go to Symbol in Editor...", "workbench.action.gotoSymbol");
-                    run(wb, ui, "Go to Definition", "editor.action.revealDefinition");
-                    run(wb, ui, "Go to References", "editor.action.goToReferences");
-                    run(wb, ui, "Go to Line/Column...", "workbench.action.gotoLine");
+                ui.menu_button("Ir", |ui| {
+                    run(wb, ui, "Ir para o arquivo...", "workbench.action.quickOpen");
+                    run(wb, ui, "Ir para o símbolo...", "workbench.action.gotoSymbol");
+                    run(wb, ui, "Ir para a definição", "editor.action.revealDefinition");
+                    run(wb, ui, "Ir para as referências", "editor.action.goToReferences");
+                    run(wb, ui, "Ir para a linha...", "workbench.action.gotoLine");
                     ui.separator();
-                    run(wb, ui, "Next Problem", "editor.action.marker.next");
-                    run(wb, ui, "Previous Problem", "editor.action.marker.prev");
+                    run(wb, ui, "Próximo problema", "editor.action.marker.next");
+                    run(wb, ui, "Problema anterior", "editor.action.marker.prev");
                 });
-                ui.menu_button("Run", |ui| {
-                    run(wb, ui, "Start Debugging", "workbench.action.debug.start");
-                    run(wb, ui, "Run Without Debugging", "workbench.action.debug.run");
-                    run(wb, ui, "Stop Debugging", "workbench.action.debug.stop");
+                ui.menu_button("Rodar", |ui| {
+                    run(wb, ui, "Iniciar depuração", "workbench.action.debug.start");
+                    run(wb, ui, "Rodar sem depurar", "workbench.action.debug.run");
+                    run(wb, ui, "Parar depuração", "workbench.action.debug.stop");
                     ui.separator();
-                    run(wb, ui, "Step Over", "workbench.action.debug.stepOver");
-                    run(wb, ui, "Step Into", "workbench.action.debug.stepInto");
-                    run(wb, ui, "Step Out", "workbench.action.debug.stepOut");
-                    run(wb, ui, "Continue", "workbench.action.debug.continue");
+                    run(wb, ui, "Pular", "workbench.action.debug.stepOver");
+                    run(wb, ui, "Entrar", "workbench.action.debug.stepInto");
+                    run(wb, ui, "Sair", "workbench.action.debug.stepOut");
+                    run(wb, ui, "Continuar", "workbench.action.debug.continue");
                     ui.separator();
-                    run(wb, ui, "Toggle Breakpoint", "editor.debug.action.toggleBreakpoint");
-                    run(wb, ui, "Add Configuration...", "debug.addConfiguration");
+                    run(wb, ui, "Ligar ou desligar breakpoint", "editor.debug.action.toggleBreakpoint");
+                    run(wb, ui, "Adicionar configuração...", "debug.addConfiguration");
                 });
                 ui.menu_button("Terminal", |ui| {
-                    run(wb, ui, "New Terminal", "workbench.action.terminal.new");
-                    run(wb, ui, "Run Task...", "workbench.action.tasks.runTask");
-                    run(wb, ui, "Run Build Task...", "workbench.action.tasks.build");
-                    run(wb, ui, "Kill Terminal", "workbench.action.terminal.kill");
+                    run(wb, ui, "Novo terminal", "workbench.action.terminal.new");
+                    run(wb, ui, "Rodar tarefa...", "workbench.action.tasks.runTask");
+                    run(wb, ui, "Rodar tarefa de build...", "workbench.action.tasks.build");
+                    run(wb, ui, "Fechar terminal", "workbench.action.terminal.kill");
                 });
-                ui.menu_button("Help", |ui| {
-                    run(wb, ui, "Welcome", "workbench.action.openWelcome");
-                    run(wb, ui, "Show All Commands", "workbench.action.showCommands");
-                    run(wb, ui, "Keyboard Shortcuts Reference", "workbench.action.openGlobalKeybindings");
-                    run(wb, ui, "Toggle Developer Output", "workbench.action.output.toggleOutput");
+                ui.menu_button("Ajuda", |ui| {
+                    run(wb, ui, "Boas-vindas", "workbench.action.openWelcome");
+                    run(wb, ui, "Mostrar todos os comandos", "workbench.action.showCommands");
+                    run(wb, ui, "Lista de atalhos", "workbench.action.openGlobalKeybindings");
+                    run(wb, ui, "Mostrar saída do app", "workbench.action.output.toggleOutput");
                 });
             });
             // Command center.
@@ -150,8 +150,8 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
             }
             // Layout toggles at the right.
             for (i, (icon, cmd, tip)) in [
-                (Icon::Split, "workbench.action.togglePanel", "Toggle Panel (Ctrl+J)"),
-                (Icon::Files, "workbench.action.toggleSidebarVisibility", "Toggle Primary Side Bar (Ctrl+B)"),
+                (Icon::Split, "workbench.action.togglePanel", "Mostrar ou esconder painel (Ctrl+J)"),
+                (Icon::Files, "workbench.action.toggleSidebarVisibility", "Mostrar ou esconder barra lateral (Ctrl+B)"),
             ]
             .into_iter()
             .enumerate()
@@ -180,11 +180,11 @@ pub fn activity_bar(wb: &mut Workbench, ctx: &egui::Context) {
         .show(ctx, |ui| {
             let r = ui.max_rect();
             let items = [
-                (View::Explorer, Icon::Files, "Explorer (Ctrl+Shift+E)"),
-                (View::Search, Icon::Search, "Search (Ctrl+Shift+F)"),
-                (View::Scm, Icon::Scm, "Source Control (Ctrl+Shift+G)"),
-                (View::Debug, Icon::Debug, "Run and Debug (Ctrl+Shift+D)"),
-                (View::Extensions, Icon::Extensions, "Extensions (Ctrl+Shift+X)"),
+                (View::Explorer, Icon::Files, "Explorador (Ctrl+Shift+E)"),
+                (View::Search, Icon::Search, "Buscar (Ctrl+Shift+F)"),
+                (View::Scm, Icon::Scm, "Controle de versão (Ctrl+Shift+G)"),
+                (View::Debug, Icon::Debug, "Rodar e depurar (Ctrl+Shift+D)"),
+                (View::Extensions, Icon::Extensions, "Extensões (Ctrl+Shift+X)"),
             ];
             for (i, (view, icon, tip)) in items.into_iter().enumerate() {
                 let a = Rect::from_min_size(
@@ -216,7 +216,7 @@ pub fn activity_bar(wb: &mut Workbench, ctx: &egui::Context) {
                     }
                 }
             }
-            for (i, (icon, tip)) in [(Icon::Gear, "Manage"), (Icon::Account, "Accounts")].into_iter().enumerate() {
+            for (i, (icon, tip)) in [(Icon::Gear, "Gerenciar"), (Icon::Account, "Contas")].into_iter().enumerate() {
                 let a = Rect::from_min_size(
                     pos2(r.min.x, r.max.y - (i + 1) as f32 * style::ACTIVITY_ACTION_HEIGHT),
                     vec2(style::ACTIVITYBAR_WIDTH, style::ACTIVITY_ACTION_HEIGHT),
@@ -230,10 +230,10 @@ pub fn activity_bar(wb: &mut Workbench, ctx: &egui::Context) {
                 );
                 if i == 0 {
                     resp.context_menu(|ui| {
-                        run(wb, ui, "Command Palette...", "workbench.action.showCommands");
-                        run(wb, ui, "Settings", "workbench.action.openSettings");
-                        run(wb, ui, "Keyboard Shortcuts", "workbench.action.openGlobalKeybindings");
-                        run(wb, ui, "Themes", "workbench.action.selectTheme");
+                        run(wb, ui, "Paleta de comandos...", "workbench.action.showCommands");
+                        run(wb, ui, "Configurações", "workbench.action.openSettings");
+                        run(wb, ui, "Atalhos de teclado", "workbench.action.openGlobalKeybindings");
+                        run(wb, ui, "Temas", "workbench.action.selectTheme");
                     });
                     if resp.clicked() {
                         wb.actions.push(Action::Run("workbench.action.openSettings".into(), None));
@@ -292,14 +292,14 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
             if wb.scm.root.is_some() {
                 let st = &wb.scm.status;
                 let sync = if st.ahead + st.behind > 0 { format!("  ↓{} ↑{}", st.behind, st.ahead) } else { String::new() };
-                item(ui, &mut x, false, format!("⎇ {}{}", st.branch, sync), "Checkout Branch/Tag...", Some("git.checkout"));
+                item(ui, &mut x, false, format!("⎇ {}{}", st.branch, sync), "Trocar de branch ou tag...", Some("git.checkout"));
             }
             let (e, w) = wb.problems.values().flatten().fold((0, 0), |(e, w), d| match d.severity {
                 rustide_lsp::Severity::Error => (e + 1, w),
                 rustide_lsp::Severity::Warning => (e, w + 1),
                 _ => (e, w),
             });
-            item(ui, &mut x, false, format!("⊗ {e}  ⚠ {w}"), "No Problems", Some("workbench.actions.view.problems"));
+            item(ui, &mut x, false, format!("⊗ {e}  ⚠ {w}"), "Nenhum problema", Some("workbench.actions.view.problems"));
             if wb.debug.active() {
                 item(ui, &mut x, false, "▶ Debugging".into(), "", Some("workbench.view.debug"));
             }
@@ -314,7 +314,7 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
                 item(ui, &mut x, false, format!("⟳ {p}"), "", None);
             }
             let mut rx = r.max.x - 4.0;
-            item(ui, &mut rx, true, "🔔".into(), "Notifications", Some("notifications.toggleList"));
+            item(ui, &mut rx, true, "🔔".into(), "Notificações", Some("notifications.toggleList"));
             if let Some(id) = wb.active_doc_id() {
                 let (pos, sels, tab, spaces, enc, eol, lang, selected) = {
                     let d = &wb.docs[&id];
@@ -332,27 +332,27 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
                     )
                 };
                 if let Some(s) = wb.lsp.status_for(&lang) {
-                    item(ui, &mut rx, true, format!("{{}} {s}"), "Language server", Some("workbench.action.output.toggleOutput"));
+                    item(ui, &mut rx, true, format!("{{}} {s}"), "Servidor de linguagem", Some("workbench.action.output.toggleOutput"));
                 }
-                item(ui, &mut rx, true, super::document::language_name(&lang), "Select Language Mode", Some("workbench.action.editor.changeLanguageMode"));
-                item(ui, &mut rx, true, eol.into(), "Select End of Line Sequence", Some("workbench.action.editor.changeEOL"));
-                item(ui, &mut rx, true, enc.into(), "Select Encoding", None);
+                item(ui, &mut rx, true, super::document::language_name(&lang), "Escolha a linguagem", Some("workbench.action.editor.changeLanguageMode"));
+                item(ui, &mut rx, true, eol.into(), "Escolha o fim de linha", Some("workbench.action.editor.changeEOL"));
+                item(ui, &mut rx, true, enc.into(), "Escolha a codificação", None);
                 item(
                     ui,
                     &mut rx,
                     true,
-                    if spaces { format!("Spaces: {tab}") } else { format!("Tab Size: {tab}") },
-                    "Select Indentation",
+                    if spaces { format!("Espaços: {tab}") } else { format!("Tabulação: {tab}") },
+                    "Escolha a indentação",
                     Some("editor.action.indentationToggle"),
                 );
                 let text = if sels > 1 {
-                    format!("{sels} selections ({selected} characters selected)")
+                    format!("{sels} seleções ({selected} caracteres)")
                 } else if selected > 0 {
-                    format!("Ln {}, Col {} ({selected} selected)", pos.line + 1, pos.col + 1)
+                    format!("Ln {}, Col {} ({selected} selecionados)", pos.line + 1, pos.col + 1)
                 } else {
                     format!("Ln {}, Col {}", pos.line + 1, pos.col + 1)
                 };
-                item(ui, &mut rx, true, text, "Go to Line/Column", Some("workbench.action.gotoLine"));
+                item(ui, &mut rx, true, text, "Ir para a linha", Some("workbench.action.gotoLine"));
             }
             let _ = item;
             wb.actions.extend(pending.into_inner());
@@ -390,7 +390,7 @@ pub fn dialogs(wb: &mut Workbench, ctx: &egui::Context) {
                     if ui.button("OK").clicked() || enter {
                         result = Some((action.clone(), target.clone(), value.clone()));
                     }
-                    if ui.button("Cancel").clicked() || esc {
+                    if ui.button("Cancelar").clicked() || esc {
                         keep = false;
                     }
                 });
@@ -399,10 +399,10 @@ pub fn dialogs(wb: &mut Workbench, ctx: &egui::Context) {
                 ui.label(RichText::new(title.as_str()).strong());
                 ui.label(RichText::new(detail.as_str()).color(pal.desc));
                 ui.horizontal(|ui| {
-                    if ui.button("Delete").clicked() || enter {
+                    if ui.button("Apagar").clicked() || enter {
                         result = Some((action.clone(), target.clone(), String::new()));
                     }
-                    if ui.button("Cancel").clicked() || esc {
+                    if ui.button("Cancelar").clicked() || esc {
                         keep = false;
                     }
                 });
@@ -414,16 +414,16 @@ pub fn dialogs(wb: &mut Workbench, ctx: &egui::Context) {
                     .and_then(|g| g.tabs.get(*tab_index))
                     .and_then(|t| if let super::Tab::Doc(id) = t { wb.docs.get(id).map(|d| d.title()) } else { None })
                     .unwrap_or_default();
-                ui.label(RichText::new(format!("Do you want to save the changes you made to {name}?")).strong());
-                ui.label(RichText::new("Your changes will be lost if you don't save them.").color(pal.desc));
+                ui.label(RichText::new(format!("Salvar as alterações em {name}?")).strong());
+                ui.label(RichText::new("Se não salvar, as alterações se perdem.").color(pal.desc));
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() || enter {
+                    if ui.button("Salvar").clicked() || enter {
                         save_choice = Some(0);
                     }
-                    if ui.button("Don't Save").clicked() {
+                    if ui.button("Não salvar").clicked() {
                         save_choice = Some(1);
                     }
-                    if ui.button("Cancel").clicked() || esc {
+                    if ui.button("Cancelar").clicked() || esc {
                         save_choice = Some(2);
                     }
                 });

@@ -35,110 +35,110 @@ pub const SKIP_SHELL: &[&str] = &[
 
 /// (id, palette title).
 pub const COMMANDS: &[(&str, &str)] = &[
-    ("workbench.action.showCommands", "Show All Commands"),
-    ("workbench.action.quickOpen", "Go to File..."),
-    ("workbench.action.gotoLine", "Go to Line/Column..."),
-    ("workbench.action.gotoSymbol", "Go to Symbol in Editor..."),
-    ("workbench.action.files.newUntitledFile", "File: New Untitled Text File"),
-    ("workbench.action.files.openFile", "File: Open File..."),
-    ("workbench.action.files.openFolder", "File: Open Folder..."),
-    ("workbench.action.closeFolder", "Workspaces: Close Folder"),
-    ("workbench.action.files.save", "File: Save"),
-    ("workbench.action.files.saveAs", "File: Save As..."),
-    ("workbench.action.files.saveAll", "File: Save All Files"),
-    ("workbench.action.files.revert", "File: Revert File"),
-    ("workbench.action.closeActiveEditor", "View: Close Editor"),
-    ("workbench.action.closeAllEditors", "View: Close All Editors"),
-    ("workbench.action.closeEditorsInGroup", "View: Close All Editors in Group"),
-    ("workbench.action.reopenClosedEditor", "View: Reopen Closed Editor"),
-    ("workbench.action.keepEditor", "View: Keep Editor"),
-    ("workbench.action.nextEditor", "View: Open Next Editor"),
-    ("workbench.action.previousEditor", "View: Open Previous Editor"),
-    ("workbench.action.splitEditor", "View: Split Editor"),
-    ("workbench.action.toggleSidebarVisibility", "View: Toggle Primary Side Bar Visibility"),
-    ("workbench.action.togglePanel", "View: Toggle Panel Visibility"),
-    ("workbench.view.explorer", "View: Show Explorer"),
-    ("workbench.view.search", "View: Show Search"),
-    ("workbench.view.scm", "View: Show Source Control"),
-    ("workbench.view.debug", "View: Show Run and Debug"),
-    ("workbench.view.extensions", "View: Show Extensions"),
-    ("workbench.actions.view.problems", "View: Toggle Problems"),
-    ("workbench.action.output.toggleOutput", "View: Toggle Output"),
-    ("workbench.files.action.showActiveFileInExplorer", "File: Reveal Active File in Explorer View"),
-    ("workbench.action.zoomIn", "View: Zoom In"),
-    ("workbench.action.zoomOut", "View: Zoom Out"),
-    ("workbench.action.zoomReset", "View: Reset Zoom"),
-    ("workbench.action.openSettings", "Preferences: Open Settings (UI)"),
-    ("workbench.action.openSettingsJson", "Preferences: Open User Settings (JSON)"),
-    ("workbench.action.openWorkspaceSettingsFile", "Preferences: Open Workspace Settings (JSON)"),
-    ("workbench.action.openGlobalKeybindings", "Preferences: Open Keyboard Shortcuts"),
-    ("workbench.action.openGlobalKeybindingsFile", "Preferences: Open Keyboard Shortcuts (JSON)"),
-    ("workbench.action.selectTheme", "Preferences: Color Theme"),
-    ("workbench.action.openWelcome", "Help: Welcome"),
-    ("workbench.action.editor.changeLanguageMode", "Change Language Mode"),
-    ("workbench.action.editor.changeEOL", "Change End of Line Sequence"),
-    ("editor.action.indentationToggle", "Toggle Indentation (Spaces/Tabs)"),
-    ("editor.action.toggleWordWrap", "View: Toggle Word Wrap"),
-    ("editor.action.toggleMinimap", "View: Toggle Minimap"),
-    ("undo", "Undo"),
-    ("redo", "Redo"),
-    ("actions.find", "Find"),
-    ("editor.action.startFindReplaceAction", "Replace"),
-    ("editor.action.nextMatchFindAction", "Find Next"),
-    ("editor.action.previousMatchFindAction", "Find Previous"),
-    ("editor.action.selectAll", "Select All"),
-    ("expandLineSelection", "Expand Line Selection"),
-    ("editor.action.addSelectionToNextFindMatch", "Add Selection to Next Find Match"),
-    ("editor.action.insertCursorAbove", "Add Cursor Above"),
-    ("editor.action.insertCursorBelow", "Add Cursor Below"),
-    ("editor.action.moveLinesUpAction", "Move Line Up"),
-    ("editor.action.moveLinesDownAction", "Move Line Down"),
-    ("editor.action.copyLinesUpAction", "Copy Line Up"),
-    ("editor.action.copyLinesDownAction", "Copy Line Down"),
-    ("editor.action.deleteLines", "Delete Line"),
-    ("editor.action.commentLine", "Toggle Line Comment"),
-    ("editor.action.indentLines", "Indent Line"),
-    ("editor.action.outdentLines", "Outdent Line"),
-    ("editor.action.trimTrailingWhitespace", "Trim Trailing Whitespace"),
-    ("editor.action.triggerSuggest", "Trigger Suggest"),
-    ("editor.action.showHover", "Show or Focus Hover"),
-    ("editor.action.revealDefinition", "Go to Definition"),
-    ("editor.action.goToReferences", "Go to References"),
-    ("editor.action.rename", "Rename Symbol"),
-    ("editor.action.formatDocument", "Format Document"),
-    ("editor.action.marker.next", "Go to Next Problem (Error, Warning, Info)"),
-    ("editor.action.marker.prev", "Go to Previous Problem (Error, Warning, Info)"),
-    ("workbench.action.terminal.new", "Terminal: Create New Terminal"),
-    ("workbench.action.terminal.toggleTerminal", "View: Toggle Terminal"),
-    ("workbench.action.terminal.kill", "Terminal: Kill the Active Terminal Instance"),
-    ("workbench.action.terminal.clear", "Terminal: Clear"),
-    ("workbench.action.tasks.runTask", "Tasks: Run Task"),
-    ("workbench.action.tasks.build", "Tasks: Run Build Task"),
-    ("workbench.action.debug.start", "Debug: Start Debugging"),
-    ("workbench.action.debug.run", "Debug: Start Without Debugging"),
-    ("workbench.action.debug.stop", "Debug: Stop"),
-    ("workbench.action.debug.continue", "Debug: Continue"),
-    ("workbench.action.debug.pause", "Debug: Pause"),
-    ("workbench.action.debug.stepOver", "Debug: Step Over"),
-    ("workbench.action.debug.stepInto", "Debug: Step Into"),
-    ("workbench.action.debug.stepOut", "Debug: Step Out"),
-    ("editor.debug.action.toggleBreakpoint", "Debug: Toggle Breakpoint"),
-    ("debug.addConfiguration", "Debug: Add Configuration..."),
-    ("git.init", "Git: Initialize Repository"),
-    ("git.refresh", "Git: Refresh"),
-    ("git.commit", "Git: Commit"),
-    ("git.stageAll", "Git: Stage All Changes"),
-    ("git.unstageAll", "Git: Unstage All Changes"),
-    ("git.pull", "Git: Pull"),
-    ("git.push", "Git: Push"),
-    ("git.fetch", "Git: Fetch"),
-    ("git.sync", "Git: Sync"),
-    ("git.checkout", "Git: Checkout to..."),
-    ("git.branch", "Git: Create Branch..."),
-    ("git.openChange", "Git: Open Changes"),
-    ("explorer.newFile", "File: New File..."),
-    ("explorer.newFolder", "File: New Folder..."),
-    ("workbench.action.quit", "File: Exit"),
+    ("workbench.action.showCommands", "Mostrar todos os comandos"),
+    ("workbench.action.quickOpen", "Ir para o arquivo..."),
+    ("workbench.action.gotoLine", "Ir para a linha..."),
+    ("workbench.action.gotoSymbol", "Ir para o símbolo..."),
+    ("workbench.action.files.newUntitledFile", "Arquivo: novo arquivo de texto"),
+    ("workbench.action.files.openFile", "Arquivo: abrir arquivo..."),
+    ("workbench.action.files.openFolder", "Arquivo: abrir pasta..."),
+    ("workbench.action.closeFolder", "Projeto: fechar pasta"),
+    ("workbench.action.files.save", "Arquivo: salvar"),
+    ("workbench.action.files.saveAs", "Arquivo: salvar como..."),
+    ("workbench.action.files.saveAll", "Arquivo: salvar todos"),
+    ("workbench.action.files.revert", "Arquivo: voltar à versão salva"),
+    ("workbench.action.closeActiveEditor", "Exibir: fechar editor"),
+    ("workbench.action.closeAllEditors", "Exibir: fechar todos os editores"),
+    ("workbench.action.closeEditorsInGroup", "Exibir: fechar os editores do grupo"),
+    ("workbench.action.reopenClosedEditor", "Exibir: reabrir editor fechado"),
+    ("workbench.action.keepEditor", "Exibir: manter editor aberto"),
+    ("workbench.action.nextEditor", "Exibir: próximo editor"),
+    ("workbench.action.previousEditor", "Exibir: editor anterior"),
+    ("workbench.action.splitEditor", "Exibir: dividir editor"),
+    ("workbench.action.toggleSidebarVisibility", "Exibir: barra lateral"),
+    ("workbench.action.togglePanel", "Exibir: painel"),
+    ("workbench.view.explorer", "Exibir: explorador"),
+    ("workbench.view.search", "Exibir: buscar"),
+    ("workbench.view.scm", "Exibir: controle de versão"),
+    ("workbench.view.debug", "Exibir: rodar e depurar"),
+    ("workbench.view.extensions", "Exibir: extensões"),
+    ("workbench.actions.view.problems", "Exibir: problemas"),
+    ("workbench.action.output.toggleOutput", "Exibir: saída"),
+    ("workbench.files.action.showActiveFileInExplorer", "Arquivo: mostrar no explorador"),
+    ("workbench.action.zoomIn", "Exibir: aumentar zoom"),
+    ("workbench.action.zoomOut", "Exibir: diminuir zoom"),
+    ("workbench.action.zoomReset", "Exibir: zoom normal"),
+    ("workbench.action.openSettings", "Preferências: configurações"),
+    ("workbench.action.openSettingsJson", "Preferências: configurações do usuário (JSON)"),
+    ("workbench.action.openWorkspaceSettingsFile", "Preferências: configurações do projeto (JSON)"),
+    ("workbench.action.openGlobalKeybindings", "Preferências: atalhos de teclado"),
+    ("workbench.action.openGlobalKeybindingsFile", "Preferências: atalhos de teclado (JSON)"),
+    ("workbench.action.selectTheme", "Preferências: tema de cor"),
+    ("workbench.action.openWelcome", "Ajuda: boas-vindas"),
+    ("workbench.action.editor.changeLanguageMode", "Mudar a linguagem"),
+    ("workbench.action.editor.changeEOL", "Mudar o fim de linha"),
+    ("editor.action.indentationToggle", "Trocar indentação (espaços ou tabs)"),
+    ("editor.action.toggleWordWrap", "Exibir: quebra de linha"),
+    ("editor.action.toggleMinimap", "Exibir: minimapa"),
+    ("undo", "Desfazer"),
+    ("redo", "Refazer"),
+    ("actions.find", "Localizar"),
+    ("editor.action.startFindReplaceAction", "Substituir"),
+    ("editor.action.nextMatchFindAction", "Localizar próximo"),
+    ("editor.action.previousMatchFindAction", "Localizar anterior"),
+    ("editor.action.selectAll", "Selecionar tudo"),
+    ("expandLineSelection", "Expandir seleção da linha"),
+    ("editor.action.addSelectionToNextFindMatch", "Adicionar seleção à próxima ocorrência"),
+    ("editor.action.insertCursorAbove", "Adicionar cursor acima"),
+    ("editor.action.insertCursorBelow", "Adicionar cursor abaixo"),
+    ("editor.action.moveLinesUpAction", "Mover linha para cima"),
+    ("editor.action.moveLinesDownAction", "Mover linha para baixo"),
+    ("editor.action.copyLinesUpAction", "Copiar linha para cima"),
+    ("editor.action.copyLinesDownAction", "Copiar linha para baixo"),
+    ("editor.action.deleteLines", "Apagar linha"),
+    ("editor.action.commentLine", "Comentar linha"),
+    ("editor.action.indentLines", "Indentar linha"),
+    ("editor.action.outdentLines", "Desindentar linha"),
+    ("editor.action.trimTrailingWhitespace", "Remover espaços no fim das linhas"),
+    ("editor.action.triggerSuggest", "Mostrar sugestões"),
+    ("editor.action.showHover", "Mostrar informações"),
+    ("editor.action.revealDefinition", "Ir para a definição"),
+    ("editor.action.goToReferences", "Ir para as referências"),
+    ("editor.action.rename", "Renomear símbolo"),
+    ("editor.action.formatDocument", "Formatar documento"),
+    ("editor.action.marker.next", "Ir para o próximo problema"),
+    ("editor.action.marker.prev", "Ir para o problema anterior"),
+    ("workbench.action.terminal.new", "Terminal: novo terminal"),
+    ("workbench.action.terminal.toggleTerminal", "Exibir: terminal"),
+    ("workbench.action.terminal.kill", "Terminal: fechar o terminal ativo"),
+    ("workbench.action.terminal.clear", "Terminal: limpar"),
+    ("workbench.action.tasks.runTask", "Tarefas: rodar tarefa"),
+    ("workbench.action.tasks.build", "Tarefas: rodar build"),
+    ("workbench.action.debug.start", "Depurar: iniciar"),
+    ("workbench.action.debug.run", "Depurar: rodar sem depurar"),
+    ("workbench.action.debug.stop", "Depurar: parar"),
+    ("workbench.action.debug.continue", "Depurar: continuar"),
+    ("workbench.action.debug.pause", "Depurar: pausar"),
+    ("workbench.action.debug.stepOver", "Depurar: pular"),
+    ("workbench.action.debug.stepInto", "Depurar: entrar"),
+    ("workbench.action.debug.stepOut", "Depurar: sair"),
+    ("editor.debug.action.toggleBreakpoint", "Depurar: ligar ou desligar breakpoint"),
+    ("debug.addConfiguration", "Depurar: adicionar configuração..."),
+    ("git.init", "Git: criar repositório"),
+    ("git.refresh", "Git: atualizar"),
+    ("git.commit", "Git: commit"),
+    ("git.stageAll", "Git: preparar todas as alterações"),
+    ("git.unstageAll", "Git: tirar todas da preparação"),
+    ("git.pull", "Git: pull"),
+    ("git.push", "Git: push"),
+    ("git.fetch", "Git: fetch"),
+    ("git.sync", "Git: sincronizar"),
+    ("git.checkout", "Git: trocar de branch..."),
+    ("git.branch", "Git: criar branch..."),
+    ("git.openChange", "Git: ver alterações"),
+    ("explorer.newFile", "Arquivo: novo arquivo..."),
+    ("explorer.newFolder", "Arquivo: nova pasta..."),
+    ("workbench.action.quit", "Arquivo: sair"),
 ];
 
 pub fn save_file_dialog(folder: Option<&Path>, name: &str) -> Option<PathBuf> {
@@ -451,7 +451,7 @@ impl Workbench {
                     .into_iter()
                     .map(|(l, _)| PickItem { label: l.clone(), detail: String::new(), action: Action::Run("rustide.setTheme".into(), Some(Value::String(l))) })
                     .collect();
-                self.open_picker("Select Color Theme", items);
+                self.open_picker("Escolha o tema de cor", items);
             }
             "rustide.setTheme" => {
                 if let Some(Value::String(t)) = args {
@@ -469,7 +469,7 @@ impl Workbench {
                         action: Action::Run("rustide.setLanguage".into(), Some(Value::String(l.to_string()))),
                     })
                     .collect();
-                self.open_picker("Select Language Mode", items);
+                self.open_picker("Escolha a linguagem", items);
             }
             "rustide.setLanguage" => {
                 if let (Some(Value::String(l)), Some(id)) = (args, self.active_doc_id()) {
@@ -488,7 +488,7 @@ impl Workbench {
                     PickItem { label: "LF".into(), detail: String::new(), action: Action::Run("rustide.setEol".into(), Some(Value::String("LF".into()))) },
                     PickItem { label: "CRLF".into(), detail: String::new(), action: Action::Run("rustide.setEol".into(), Some(Value::String("CRLF".into()))) },
                 ];
-                self.open_picker("Select End of Line Sequence", items);
+                self.open_picker("Escolha o fim de linha", items);
             }
             "rustide.setEol" => {
                 let crlf = args.as_ref().and_then(|v| v.as_str()) == Some("CRLF");
@@ -502,7 +502,7 @@ impl Workbench {
                 let v = self.settings.bool("editor.minimap.enabled", true);
                 let _ = self.settings.set_user("editor.minimap.enabled", Value::Bool(!v));
             }
-            "editor.action.toggleWordWrap" => self.status("Word wrap is not implemented yet in this version"),
+            "editor.action.toggleWordWrap" => self.status("A quebra de linha ainda não está disponível"),
             "undo" => self.with_doc(|d| d.ed.undo()),
             "redo" => self.with_doc(|d| d.ed.redo()),
             "actions.find" | "editor.action.startFindReplaceAction" => {
@@ -564,8 +564,12 @@ impl Workbench {
             "editor.action.formatDocument" => self.lsp_request("format", None),
             "editor.action.rename" => {
                 if let Some(w) = self.active_doc().and_then(|d| d.ed.word_at_cursor()) {
-                    self.dialog =
-                        Some(super::Dialog::Input { title: format!("Rename '{}' to", w.2), value: w.2, action: "lspRename".into(), target: PathBuf::new() });
+                    self.dialog = Some(super::Dialog::Input {
+                        title: format!("Renomear '{}' para", w.2),
+                        value: w.2,
+                        action: "lspRename".into(),
+                        target: PathBuf::new(),
+                    });
                 }
             }
             "editor.action.marker.next" | "editor.action.marker.prev" => {
@@ -616,7 +620,7 @@ impl Workbench {
                 let line = self.run_command_line();
                 match line {
                     Some(l) => self.run_in_terminal(&l, None),
-                    None => self.status("Don't know how to run this file; add a task in .vscode/tasks.json"),
+                    None => self.status("Não sei como rodar este arquivo. Adicione uma tarefa em .vscode/tasks.json."),
                 }
             }
             "workbench.action.debug.stop" => {
@@ -658,7 +662,7 @@ impl Workbench {
                 if let (Some(id), Some(line)) = (doc, line) {
                     match self.docs.get(&id).and_then(|d| d.path.clone()) {
                         Some(p) => self.toggle_breakpoint(&p, line),
-                        None => self.status("Save the file to set breakpoints"),
+                        None => self.status("Salve o arquivo para marcar breakpoints"),
                     }
                 }
             }
@@ -677,9 +681,9 @@ impl Workbench {
             "explorer.newFile" | "explorer.newFolder" => {
                 let target = self.explorer_selected.clone().map(|p| if p.is_dir() { p } else { p.parent().unwrap().to_path_buf() }).or(self.folder.clone());
                 if let Some(t) = target {
-                    let file = cmd.ends_with("File");
+                    let file = cmd.ends_with("Arquivo");
                     self.dialog = Some(super::Dialog::Input {
-                        title: if file { "New File".into() } else { "New Folder".into() },
+                        title: if file { "Novo arquivo".into() } else { "Nova pasta".into() },
                         value: String::new(),
                         action: if file { "newFile".into() } else { "newFolder".into() },
                         target: t,
@@ -693,9 +697,9 @@ impl Workbench {
             "notifications.toggleList" => {
                 let n: Vec<String> = self.notifications.iter().rev().take(20).map(|n| n.text.clone()).collect();
                 let items = n.into_iter().map(|t| PickItem { label: t, detail: String::new(), action: Action::Run("noop".into(), None) }).collect();
-                self.open_picker("Notifications", items);
+                self.open_picker("Notificações", items);
             }
-            other => self.status(&format!("command '{other}' not found")),
+            other => self.status(&format!("O comando '{other}' não existe")),
         }
     }
 
@@ -746,14 +750,14 @@ impl Workbench {
         }
         let list: Vec<_> = tasks.into_iter().filter(|t| !build || t.2).collect();
         if list.is_empty() {
-            self.status("No tasks found. Add .vscode/tasks.json to configure tasks.");
+            self.status("Nenhuma tarefa. Crie .vscode/tasks.json para configurar tarefas.");
             return;
         }
         let items = list
             .into_iter()
             .map(|(l, c, _)| PickItem { label: l, detail: c.clone(), action: Action::Run("rustide.runCommandLine".into(), Some(Value::String(c))) })
             .collect();
-        self.open_picker(if build { "Select the build task to run" } else { "Select the task to run" }, items);
+        self.open_picker(if build { "Escolha a tarefa de build" } else { "Escolha a tarefa" }, items);
     }
 
     fn git_command(&mut self, cmd: &str, args: Option<Value>) {
@@ -773,7 +777,7 @@ impl Workbench {
             "git.commit" => {
                 let msg = self.scm.message.trim().to_string();
                 if msg.is_empty() {
-                    self.notify(Severity::Warning, "Please provide a commit message.");
+                    self.notify(Severity::Warning, "Escreva a mensagem do commit.");
                     self.view = View::Scm;
                     self.sidebar_visible = true;
                     return;
@@ -821,7 +825,7 @@ impl Workbench {
                     .map(|b| PickItem { label: b.clone(), detail: String::new(), action: Action::Run("git.checkoutTo".into(), Some(Value::String(b.clone()))) })
                     .collect();
                 items.insert(0, PickItem { label: "+ Create new branch...".into(), detail: String::new(), action: Action::Run("git.branch".into(), None) });
-                self.open_picker("Select a ref to checkout", items);
+                self.open_picker("Escolha o branch ou tag", items);
             }
             "git.checkoutTo" => {
                 if let Some(Value::String(b)) = args {
@@ -830,20 +834,20 @@ impl Workbench {
             }
             "git.branch" => {
                 self.dialog =
-                    Some(super::Dialog::Input { title: "Branch name".into(), value: String::new(), action: "gitBranch".into(), target: PathBuf::new() })
+                    Some(super::Dialog::Input { title: "Nome do branch".into(), value: String::new(), action: "gitBranch".into(), target: PathBuf::new() })
             }
             "git.openChange" => {
                 if let (Some(p), Some(repo)) = (path, self.scm.repo()) {
                     let diff = repo.diff(&p, args.as_ref().map(|a| a["staged"] == true).unwrap_or(false));
                     let id = self.new_doc(None, &diff, "UTF-8", "plaintext");
                     if let Some(d) = self.docs.get_mut(&id) {
-                        d.untitled = format!("{} (Working Tree)", p.file_name().unwrap_or_default().to_string_lossy());
+                        d.untitled = format!("{} (alterações)", p.file_name().unwrap_or_default().to_string_lossy());
                         d.ed.model.mark_saved();
                     }
                     self.show_tab(Tab::Doc(id), false);
                 }
             }
-            _ => self.status(&format!("command '{cmd}' not found")),
+            _ => self.status(&format!("O comando '{cmd}' não existe")),
         }
     }
 }

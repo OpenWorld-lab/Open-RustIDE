@@ -258,7 +258,7 @@ impl Workbench {
             terminal_focus_request: false,
             file_undo: Vec::new(),
         };
-        wb.log("Open RustIDE", &format!("Open RustIDE {} started; {} extension manifests scanned", env!("CARGO_PKG_VERSION"), wb.extensions.len()));
+        wb.log("Open RustIDE", &format!("Open RustIDE {} iniciado; {} extensões lidas", env!("CARGO_PKG_VERSION"), wb.extensions.len()));
         for e in wb.settings.errors() {
             wb.notify(Severity::Error, &e);
         }
@@ -378,7 +378,7 @@ impl Workbench {
                 Some((label, Some((path, ui)))) => match Theme::load_file(&path, &label, &ui) {
                     Ok(t) => t,
                     Err(e) => {
-                        self.notify(Severity::Error, &format!("Could not load theme {label}: {e}"));
+                        self.notify(Severity::Error, &format!("Não deu para carregar o tema {label}: {e}"));
                         Theme::default_dark()
                     }
                 },
@@ -437,9 +437,9 @@ impl Workbench {
         let family = self.settings.string("editor.fontFamily");
         let mut dirs: Vec<PathBuf> = Vec::new();
         if cfg!(windows) {
-            dirs.push(PathBuf::from(std::env::var("WINDIR").unwrap_or("C:\\Windows".into())).join("Fonts"));
+            dirs.push(PathBuf::from(std::env::var("WINDIR").unwrap_or("C:\\Windows".into())).join("Fontes"));
             if let Some(l) = std::env::var_os("LOCALAPPDATA") {
-                dirs.push(PathBuf::from(l).join("Microsoft").join("Windows").join("Fonts"));
+                dirs.push(PathBuf::from(l).join("Microsoft").join("Windows").join("Fontes"));
             }
         } else if cfg!(target_os = "macos") {
             dirs.push("/System/Library/Fonts".into());
@@ -511,7 +511,7 @@ impl Workbench {
         self.folder = Some(folder.clone());
         self.scm.open(&folder, &self.settings);
         self.debug.load_launch(&folder);
-        self.log("Open RustIDE", &format!("Opened folder {}", folder.display()));
+        self.log("Open RustIDE", &format!("Pasta aberta: {}", folder.display()));
     }
 
     pub fn close_folder(&mut self) {
@@ -576,13 +576,13 @@ impl Workbench {
             None => {
                 let (text, enc) = match std::fs::read(&path) {
                     Ok(bytes) if rustide_files::looks_binary(&bytes) => {
-                        self.notify(Severity::Warning, &format!("{} is a binary file; it is not displayed.", path.display()));
+                        self.notify(Severity::Warning, &format!("{} é um arquivo binário e não pode ser mostrado.", path.display()));
                         return;
                     }
                     Ok(bytes) => rustide_files::decode(&bytes),
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => (String::new(), "UTF-8"),
                     Err(e) => {
-                        self.notify(Severity::Error, &format!("Unable to open '{}': {e}", path.display()));
+                        self.notify(Severity::Error, &format!("Não deu para abrir '{}': {e}", path.display()));
                         return;
                     }
                 };
@@ -740,7 +740,7 @@ impl Workbench {
                 true
             }
             Err(e) => {
-                self.notify(Severity::Error, &format!("Failed to save '{}': {e}", path.display()));
+                self.notify(Severity::Error, &format!("Não deu para salvar '{}': {e}", path.display()));
                 false
             }
         }
@@ -887,13 +887,13 @@ impl Workbench {
                 }
                 Some(Err(())) => {
                     ctx.input_mut(|i| i.consume_key(modifiers, key));
-                    self.status(&format!("({}) was pressed. Waiting for second key of chord...", seq.iter().map(|k| k.label()).collect::<Vec<_>>().join(" ")));
+                    self.status(&format!("({}) pressionado. Esperando a segunda tecla...", seq.iter().map(|k| k.label()).collect::<Vec<_>>().join(" ")));
                     self.chord = seq;
                 }
                 None => {
                     if !self.chord.is_empty() {
                         ctx.input_mut(|i| i.consume_key(modifiers, key));
-                        self.status(&format!("The key combination ({}) is not a command.", seq.iter().map(|k| k.label()).collect::<Vec<_>>().join(" ")));
+                        self.status(&format!("A combinação ({}) não é um atalho.", seq.iter().map(|k| k.label()).collect::<Vec<_>>().join(" ")));
                         self.chord.clear();
                     }
                 }

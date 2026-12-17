@@ -74,7 +74,7 @@ pub fn default_config(lang: &str, file: &Path, folder: &Path) -> Option<Value> {
         "rust" | "c" | "cpp" => {
             let name = folder.file_name()?.to_string_lossy().into_owned();
             let exe = folder.join("target").join("debug").join(if cfg!(windows) { format!("{name}.exe") } else { name });
-            json!({"type": "lldb", "request": "launch", "name": "Debug executable", "program": exe, "cwd": folder, "stopOnEntry": false})
+            json!({"type": "lldb", "request": "launch", "name": "Depurar executável", "program": exe, "cwd": folder, "stopOnEntry": false})
         }
         _ => return None,
     })
@@ -88,7 +88,7 @@ pub const LAUNCH_TEMPLATE: &str = r#"{
         {
             "type": "lldb",
             "request": "launch",
-            "name": "Debug executable",
+            "name": "Depurar executável",
             "program": "${workspaceFolder}/target/debug/${workspaceFolderBasename}",
             "args": [],
             "cwd": "${workspaceFolder}"
@@ -129,7 +129,7 @@ impl Workbench {
             return;
         }
         let Some(folder) = self.folder.clone() else {
-            self.notify(Severity::Info, "Open a folder to start debugging.");
+            self.notify(Severity::Info, "Abra uma pasta para depurar.");
             return;
         };
         let file = self.active_doc_id().and_then(|id| self.docs.get(&id)).and_then(|d| d.path.clone());
@@ -137,7 +137,7 @@ impl Workbench {
         let cfg =
             config.or_else(|| self.debug.configs.get(self.debug.selected).cloned()).or_else(|| file.as_ref().and_then(|f| default_config(&lang, f, &folder)));
         let Some(cfg) = cfg else {
-            self.notify(Severity::Info, "No launch configuration. Use 'create a launch.json file' in the Run and Debug view.");
+            self.notify(Severity::Info, "Nenhuma configuração de depuração. Use 'criar um launch.json' em Rodar e depurar.");
             return;
         };
         let cfg = rustide_dap::substitute(&cfg, &folder, file.as_deref());
@@ -154,7 +154,7 @@ impl Workbench {
             }
         }
         if cmd.is_empty() || (rustide_rpc::which(&cmd[0]).is_none() && !Path::new(&cmd[0]).exists()) {
-            let msg = format!("No debug adapter for type '{ty}'. Install one (for example lldb-dap or debugpy) and set it in \"debug.adapters\".");
+            let msg = format!("Não há adaptador de depuração para '{ty}'. Instale um (por exemplo lldb-dap ou debugpy) e indique-o em \"debug.adapters\".");
             self.debug.launch_error = Some(msg.clone());
             self.debug.console.push(("stderr".into(), msg.clone() + "\n"));
             self.notify(Severity::Error, &msg);
@@ -167,13 +167,13 @@ impl Workbench {
                 self.debug.launch_error = None;
                 self.debug.frames.clear();
                 self.debug.variables.clear();
-                self.debug.console.push(("console".into(), format!("Starting '{}' with {}\n", cfg["name"].as_str().unwrap_or(&ty), cmd.join(" "))));
+                self.debug.console.push(("console".into(), format!("Iniciando '{}' com {}\n", cfg["name"].as_str().unwrap_or(&ty), cmd.join(" "))));
                 self.view = super::View::Debug;
                 self.sidebar_visible = true;
                 self.panel_visible = true;
                 self.panel_view = PanelView::DebugConsole;
             }
-            Err(e) => self.notify(Severity::Error, &format!("Could not start the debug adapter '{}': {e}", cmd.join(" "))),
+            Err(e) => self.notify(Severity::Error, &format!("Não deu para iniciar o adaptador de depuração '{}': {e}", cmd.join(" "))),
         }
     }
 
@@ -210,7 +210,7 @@ impl Workbench {
             }
             DapEvent::Terminated | DapEvent::Exited(_) => {
                 if let DapEvent::Exited(code) = e {
-                    self.debug.console.push(("console".into(), format!("Process exited with code {code}\n")));
+                    self.debug.console.push(("console".into(), format!("O processo terminou com o código {code}\n")));
                 }
                 if let Some(c) = self.debug.client.as_mut() {
                     c.state = State::Ended;
@@ -219,7 +219,7 @@ impl Workbench {
             }
             DapEvent::Error(m) => {
                 self.debug.console.push(("stderr".into(), m.clone() + "\n"));
-                self.log("Debug", &m);
+                self.log("Depurar", &m);
             }
         }
     }

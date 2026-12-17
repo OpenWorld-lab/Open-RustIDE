@@ -71,13 +71,13 @@ impl SearchState {
                 SearchMsg::Done(files, n, hit) => {
                     self.running = false;
                     self.summary = if n == 0 {
-                        "No results found. Review your settings for configured exclusions and check your gitignore files.".into()
+                        "Nada encontrado. Confira as exclusões nas configurações e o .gitignore.".into()
                     } else {
                         format!(
-                            "{n} result{} in {files} file{}{}",
+                            "{n} resultado{} em {files} arquivo{}{}",
                             if n == 1 { "" } else { "s" },
                             if files == 1 { "" } else { "s" },
-                            if hit { " - The result set only contains a subset of all matches." } else { "" }
+                            if hit { ". Mostrando só parte dos resultados." } else { "" }
                         )
                     };
                 }
@@ -155,23 +155,21 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
     let _ = h;
     if wb.tree.is_none() {
         let mut open = true;
-        section(ui, &pal, "NO FOLDER OPENED", &mut open);
+        section(ui, &pal, "NENHUMA PASTA ABERTA", &mut open);
         ui.add_space(10.0);
         egui::Frame::NONE.inner_margin(egui::Margin::symmetric(20, 4)).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 10.0);
-            ui.label(RichText::new("You have not yet opened a folder.").color(pal.sidebar_fg));
-            if primary_button(ui, &pal, "Open Folder") {
+            ui.label(RichText::new("Você ainda não abriu uma pasta.").color(pal.sidebar_fg));
+            if primary_button(ui, &pal, "Abrir pasta") {
                 wb.actions.push(Action::Run("workbench.action.files.openFolder".into(), None));
             }
-            ui.label(
-                RichText::new("Opening a folder will close all currently open editors. To keep them open, add a folder instead.").color(pal.desc).size(12.0),
-            );
+            ui.label(RichText::new("Abrir uma pasta fecha os editores abertos.").color(pal.desc).size(12.0));
         });
         return;
     }
     // Open editors.
     let mut open_editors = wb.explorer_open_editors;
-    section(ui, &pal, "OPEN EDITORS", &mut open_editors);
+    section(ui, &pal, "EDITORES ABERTOS", &mut open_editors);
     wb.explorer_open_editors = open_editors;
     if open_editors {
         let tabs: Vec<(usize, usize, super::Tab)> =
@@ -208,7 +206,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
     let folder_name = wb.folder.as_ref().and_then(|f| f.file_name()).map(|n| n.to_string_lossy().to_uppercase()).unwrap_or_default();
     let mut open = true;
     let r = section(ui, &pal, &folder_name, &mut open);
-    if header_button(ui, &pal, r, 0, Icon::Collapse, "Collapse Folders in Explorer") {
+    if header_button(ui, &pal, r, 0, Icon::Collapse, "Recolher pastas") {
         if let Some(t) = &mut wb.tree {
             fn collapse(n: &mut rustide_files::tree::Node) {
                 n.expanded = false;
@@ -221,15 +219,15 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
             }
         }
     }
-    if header_button(ui, &pal, r, 1, Icon::Refresh, "Refresh Explorer") {
+    if header_button(ui, &pal, r, 1, Icon::Refresh, "Atualizar explorador") {
         if let Some(t) = &mut wb.tree {
             t.refresh();
         }
     }
-    if header_button(ui, &pal, r, 2, Icon::NewFolder, "New Folder...") {
+    if header_button(ui, &pal, r, 2, Icon::NewFolder, "Nova pasta...") {
         wb.actions.push(Action::Run("explorer.newFolder".into(), None));
     }
-    if header_button(ui, &pal, r, 3, Icon::NewFile, "New File...") {
+    if header_button(ui, &pal, r, 3, Icon::NewFile, "Novo arquivo...") {
         wb.actions.push(Action::Run("explorer.newFile".into(), None));
     }
     let rows: Vec<(usize, PathBuf, String, bool, bool)> =
@@ -297,24 +295,24 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
             }
             resp.context_menu(|ui| {
                 let target = if is_dir { path.clone() } else { path.parent().map(|p| p.to_path_buf()).unwrap_or_default() };
-                if ui.button("New File...").clicked() {
-                    wb.dialog = Some(Dialog::Input { title: "New File".into(), value: String::new(), action: "newFile".into(), target: target.clone() });
+                if ui.button("Novo arquivo...").clicked() {
+                    wb.dialog = Some(Dialog::Input { title: "Novo arquivo".into(), value: String::new(), action: "newFile".into(), target: target.clone() });
                     ui.close_menu();
                 }
-                if ui.button("New Folder...").clicked() {
-                    wb.dialog = Some(Dialog::Input { title: "New Folder".into(), value: String::new(), action: "newFolder".into(), target: target.clone() });
+                if ui.button("Nova pasta...").clicked() {
+                    wb.dialog = Some(Dialog::Input { title: "Nova pasta".into(), value: String::new(), action: "newFolder".into(), target: target.clone() });
                     ui.close_menu();
                 }
-                if ui.button("Reveal in File Explorer").clicked() {
+                if ui.button("Mostrar na pasta do sistema").clicked() {
                     super::commands::reveal_in_os(&path);
                     ui.close_menu();
                 }
-                if ui.button("Open in Integrated Terminal").clicked() {
+                if ui.button("Abrir no terminal").clicked() {
                     wb.actions.push(Action::Run("workbench.action.terminal.new".into(), Some(serde_json::json!({"cwd": target}))));
                     ui.close_menu();
                 }
                 ui.separator();
-                if ui.button("Find in Folder...").clicked() {
+                if ui.button("Localizar na pasta...").clicked() {
                     let rel = wb.folder.as_ref().and_then(|f| target.strip_prefix(f).ok()).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_default();
                     wb.search.query.include = if rel.is_empty() { String::new() } else { format!("{rel}/**") };
                     wb.search.show_details = true;
@@ -323,27 +321,27 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
                     ui.close_menu();
                 }
                 ui.separator();
-                if ui.button("Copy Path").clicked() {
+                if ui.button("Copiar caminho").clicked() {
                     ui.ctx().copy_text(path.to_string_lossy().into_owned());
                     ui.close_menu();
                 }
-                if ui.button("Copy Relative Path").clicked() {
+                if ui.button("Copiar caminho relativo").clicked() {
                     let rel = wb.folder.as_ref().and_then(|f| path.strip_prefix(f).ok()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
                     ui.ctx().copy_text(rel);
                     ui.close_menu();
                 }
                 ui.separator();
-                if ui.button("Rename...").clicked() {
-                    wb.dialog = Some(Dialog::Input { title: "Rename".into(), value: name.clone(), action: "rename".into(), target: path.clone() });
+                if ui.button("Renomear...").clicked() {
+                    wb.dialog = Some(Dialog::Input { title: "Renomear".into(), value: name.clone(), action: "rename".into(), target: path.clone() });
                     ui.close_menu();
                 }
-                if ui.button("Delete").clicked() {
+                if ui.button("Apagar").clicked() {
                     wb.dialog = Some(Dialog::Confirm {
-                        title: format!("Are you sure you want to delete '{name}'?"),
+                        title: format!("Apagar '{name}'?"),
                         detail: if is_dir {
-                            "The folder and its contents will be deleted.".into()
+                            "A pasta e tudo o que tem dentro serão apagados.".into()
                         } else {
-                            "You can undo this with Ctrl+Z in the Explorer.".into()
+                            "Dá para desfazer com Ctrl+Z no explorador.".into()
                         },
                         action: "delete".into(),
                         target: path.clone(),
@@ -380,26 +378,26 @@ pub fn primary_button(ui: &mut egui::Ui, pal: &Palette, text: &str) -> bool {
 fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
     let h = header(ui, &pal, "SEARCH");
-    if header_button(ui, &pal, h, 0, Icon::Collapse, "Clear Search Results") {
+    if header_button(ui, &pal, h, 0, Icon::Collapse, "Limpar resultados") {
         wb.search.results.clear();
         wb.search.query.pattern.clear();
         wb.search.summary.clear();
     }
-    if header_button(ui, &pal, h, 1, Icon::Refresh, "Refresh") {
+    if header_button(ui, &pal, h, 1, Icon::Refresh, "Atualizar") {
         wb.search.last_key.clear();
     }
     egui::Frame::NONE.inner_margin(egui::Margin { left: 8, right: 12, top: 0, bottom: 6 }).show(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         ui.horizontal(|ui| {
             let arrow = if wb.search.show_replace { "⌄" } else { "›" };
-            if ui.add(egui::Button::new(arrow).frame(false)).on_hover_text("Toggle Replace").clicked() {
+            if ui.add(egui::Button::new(arrow).frame(false)).on_hover_text("Mostrar substituir").clicked() {
                 wb.search.show_replace = !wb.search.show_replace;
             }
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     let te = ui.add(
                         egui::TextEdit::singleline(&mut wb.search.query.pattern)
-                            .hint_text("Search")
+                            .hint_text("Buscar")
                             .desired_width(ui.available_width() - 84.0)
                             .id(egui::Id::new("search-input")),
                     );
@@ -407,7 +405,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
                         te.request_focus();
                         wb.search.focus_request = false;
                     }
-                    for (label, k, tip) in [("Aa", 0, "Match Case"), ("ab", 1, "Match Whole Word"), (".*", 2, "Use Regular Expression")] {
+                    for (label, k, tip) in [("Aa", 0, "Diferenciar maiúsculas"), ("ab", 1, "Palavra inteira"), (".*", 2, "Expressão regular")] {
                         let on = match k {
                             0 => &mut wb.search.query.match_case,
                             1 => &mut wb.search.query.whole_word,
@@ -428,21 +426,21 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
                 });
                 if wb.search.show_replace {
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut wb.search.replace).hint_text("Replace").desired_width(ui.available_width() - 30.0));
-                        if ui.add(egui::Button::new("⇄").min_size(vec2(24.0, 20.0))).on_hover_text("Replace All").clicked() {
+                        ui.add(egui::TextEdit::singleline(&mut wb.search.replace).hint_text("Substituir").desired_width(ui.available_width() - 30.0));
+                        if ui.add(egui::Button::new("⇄").min_size(vec2(24.0, 20.0))).on_hover_text("Substituir tudo").clicked() {
                             wb.actions.push(Action::Run("search.action.replaceAll".into(), None));
                         }
                     });
                 }
             });
         });
-        if ui.add(egui::Button::new(RichText::new("⋯").color(pal.desc)).frame(false)).on_hover_text("Toggle Search Details").clicked() {
+        if ui.add(egui::Button::new(RichText::new("⋯").color(pal.desc)).frame(false)).on_hover_text("Mostrar filtros").clicked() {
             wb.search.show_details = !wb.search.show_details;
         }
         if wb.search.show_details {
-            ui.label(RichText::new("files to include").size(11.5).color(pal.desc));
+            ui.label(RichText::new("arquivos a incluir").size(11.5).color(pal.desc));
             ui.add(egui::TextEdit::singleline(&mut wb.search.query.include).hint_text("e.g. *.ts, src/**/include").desired_width(f32::INFINITY));
-            ui.label(RichText::new("files to exclude").size(11.5).color(pal.desc));
+            ui.label(RichText::new("arquivos a ignorar").size(11.5).color(pal.desc));
             ui.add(egui::TextEdit::singleline(&mut wb.search.query.exclude).hint_text("e.g. *.ts, src/**/exclude").desired_width(f32::INFINITY));
         }
     });
@@ -464,14 +462,14 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.add_space(20.0);
-            ui.label(RichText::new("You have not opened or specified a folder.").color(pal.desc));
+            ui.label(RichText::new("Nenhuma pasta aberta.").color(pal.desc));
         });
         return;
     }
     if !wb.search.summary.is_empty() || wb.search.running {
         ui.horizontal(|ui| {
             ui.add_space(20.0);
-            let t = if wb.search.running { "Searching...".to_string() } else { wb.search.summary.clone() };
+            let t = if wb.search.running { "Buscando...".to_string() } else { wb.search.summary.clone() };
             ui.add(egui::Label::new(RichText::new(t).size(12.0).color(pal.desc)).wrap());
         });
         ui.add_space(4.0);
@@ -503,7 +501,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
             ui.painter().text(badge.center(), Align2::CENTER_CENTER, f.matches.len().to_string(), FontId::proportional(11.0), pal.badge_fg);
             if wb.search.show_replace && resp.hovered() {
                 let b = Rect::from_center_size(pos2(r.max.x - 44.0, r.center().y), vec2(20.0, 20.0));
-                if ui.interact(b, egui::Id::new(("replace-file", &f.path)), Sense::click()).on_hover_text("Replace All in File").clicked() {
+                if ui.interact(b, egui::Id::new(("replace-file", &f.path)), Sense::click()).on_hover_text("Substituir tudo no arquivo").clicked() {
                     replace_file = Some(f.path.clone());
                 }
                 ui.painter().text(b.center(), Align2::CENTER_CENTER, "⇄", FontId::proportional(12.0), pal.fg);
@@ -574,7 +572,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
     }
     if let Some(p) = replace_file {
         match rustide_files::search::replace_in_file(&p, &wb.search.query, &wb.search.replace) {
-            Ok(n) => wb.status(&format!("Replaced {n} occurrences in {}", p.display())),
+            Ok(n) => wb.status(&format!("{n} ocorrências substituídas em {}", p.display())),
             Err(e) => wb.notify(Severity::Error, &e.to_string()),
         }
         wb.search.last_key.clear();
@@ -591,25 +589,25 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
         egui::Frame::NONE.inner_margin(egui::Margin::symmetric(20, 8)).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 10.0);
             if wb.folder.is_none() {
-                ui.label(RichText::new("In order to use Git features, you can open a folder containing a Git repository.").color(pal.sidebar_fg));
-                if primary_button(ui, &pal, "Open Folder") {
+                ui.label(RichText::new("Para usar o Git, abra uma pasta que tenha um repositório Git.").color(pal.sidebar_fg));
+                if primary_button(ui, &pal, "Abrir pasta") {
                     wb.actions.push(Action::Run("workbench.action.files.openFolder".into(), None));
                 }
             } else if rustide_rpc::which("git").is_none() {
-                ui.label(RichText::new("Git was not found. Install it or set \"git.path\".").color(pal.sidebar_fg));
+                ui.label(RichText::new("O Git não foi encontrado. Instale o Git ou indique o caminho em \"git.path\".").color(pal.sidebar_fg));
             } else {
-                ui.label(RichText::new("The folder currently open doesn't have a Git repository.").color(pal.sidebar_fg));
-                if primary_button(ui, &pal, "Initialize Repository") {
+                ui.label(RichText::new("A pasta aberta não tem repositório Git.").color(pal.sidebar_fg));
+                if primary_button(ui, &pal, "Criar repositório") {
                     wb.actions.push(Action::Run("git.init".into(), None));
                 }
             }
         });
         return;
     }
-    if header_button(ui, &pal, h, 0, Icon::Refresh, "Refresh") {
+    if header_button(ui, &pal, h, 0, Icon::Refresh, "Atualizar") {
         wb.scm.request_refresh();
     }
-    if header_button(ui, &pal, h, 1, Icon::Sync, "Pull, Push") {
+    if header_button(ui, &pal, h, 1, Icon::Sync, "Pull e push") {
         wb.actions.push(Action::Run("git.sync".into(), None));
     }
     if header_button(ui, &pal, h, 2, Icon::Check, "Commit (Ctrl+Enter)") {
@@ -617,7 +615,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
     }
     egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 12, top: 2, bottom: 6 }).show(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 6.0);
-        let hint = format!("Message (Ctrl+Enter to commit on '{}')", wb.scm.status.branch);
+        let hint = format!("Mensagem (Ctrl+Enter faz o commit em '{}')", wb.scm.status.branch);
         let te = ui.add(egui::TextEdit::multiline(&mut wb.scm.message).hint_text(hint).desired_rows(1).desired_width(f32::INFINITY));
         wb.scm.input_focused = te.has_focus();
         let n = wb.scm.status.staged.len();
@@ -627,7 +625,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
         }
         if let Some(b) = &wb.scm.busy {
             if b != "status" {
-                ui.label(RichText::new(format!("Running git {b}...")).size(12.0).color(pal.desc));
+                ui.label(RichText::new(format!("Rodando git {b}...")).size(12.0).color(pal.desc));
             }
         }
         if let Some(e) = wb.scm.error.clone() {
@@ -639,7 +637,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
     let changes = wb.scm.status.changes.clone();
     let merge = wb.scm.status.merge.clone();
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        for (title, list, kind) in [("Merge Changes", merge, 2), ("Staged Changes", staged, 1), ("Changes", changes, 0)] {
+        for (title, list, kind) in [("Alterações em conflito", merge, 2), ("Alterações preparadas", staged, 1), ("Alterações", changes, 0)] {
             if list.is_empty() && kind != 0 {
                 continue;
             }
@@ -651,7 +649,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
             ui.painter().text(badge.center(), Align2::CENTER_CENTER, list.len().to_string(), FontId::proportional(11.0), pal.badge_fg);
             if ui.rect_contains_pointer(r) {
                 let b = Rect::from_center_size(pos2(r.max.x - 44.0, r.center().y), vec2(20.0, 20.0));
-                let tip = if kind == 1 { "Unstage All Changes" } else { "Stage All Changes" };
+                let tip = if kind == 1 { "Tirar todas da preparação" } else { "Preparar todas" };
                 if ui.interact(b, egui::Id::new(("stage-all", kind)), Sense::click()).on_hover_text(tip).clicked() {
                     wb.actions.push(Action::Run(if kind == 1 { "git.unstageAll" } else { "git.stageAll" }.into(), None));
                 }
@@ -691,21 +689,21 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
                         }
                     };
                     if kind == 1 {
-                        btn(ui, Icon::Minus, "Unstage Changes", "git.unstage");
+                        btn(ui, Icon::Minus, "Tirar da preparação", "git.unstage");
                     } else {
-                        btn(ui, Icon::Plus, "Stage Changes", "git.stage");
-                        btn(ui, Icon::Discard, "Discard Changes", "git.clean");
+                        btn(ui, Icon::Plus, "Preparar", "git.stage");
+                        btn(ui, Icon::Discard, "Descartar alterações", "git.clean");
                     }
                 }
                 if resp.clicked() && c.status != rustide_git::Status::Deleted {
                     wb.actions.push(Action::Open { path: c.path.clone(), pos: None, preview: true });
                 }
                 resp.context_menu(|ui| {
-                    if ui.button("Open Changes (diff)").clicked() {
+                    if ui.button("Ver alterações (diff)").clicked() {
                         wb.actions.push(Action::Run("git.openChange".into(), Some(serde_json::json!({"path": c.path, "staged": kind == 1}))));
                         ui.close_menu();
                     }
-                    if ui.button("Open File").clicked() {
+                    if ui.button("Abrir arquivo").clicked() {
                         wb.actions.push(Action::Open { path: c.path.clone(), pos: None, preview: false });
                         ui.close_menu();
                     }
@@ -744,7 +742,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
 
 fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
-    header(ui, &pal, "RUN AND DEBUG");
+    header(ui, &pal, "RODAR E DEPURAR");
     egui::Frame::NONE.inner_margin(egui::Margin::symmetric(12, 4)).show(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 8.0);
         if wb.debug.active() {
@@ -763,17 +761,17 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
                 b(
                     ui,
                     if stopped { Icon::Play } else { Icon::Pause },
-                    if stopped { "Continue (F5)" } else { "Pause (F6)" },
+                    if stopped { "Continuar (F5)" } else { "Pausar (F6)" },
                     if stopped { "workbench.action.debug.continue" } else { "workbench.action.debug.pause" },
                     true,
                 );
-                b(ui, Icon::StepOver, "Step Over (F10)", "workbench.action.debug.stepOver", stopped);
-                b(ui, Icon::StepInto, "Step Into (F11)", "workbench.action.debug.stepInto", stopped);
-                b(ui, Icon::StepOut, "Step Out (Shift+F11)", "workbench.action.debug.stepOut", stopped);
-                b(ui, Icon::Stop, "Stop (Shift+F5)", "workbench.action.debug.stop", true);
+                b(ui, Icon::StepOver, "Pular (F10)", "workbench.action.debug.stepOver", stopped);
+                b(ui, Icon::StepInto, "Entrar (F11)", "workbench.action.debug.stepInto", stopped);
+                b(ui, Icon::StepOut, "Sair (Shift+F11)", "workbench.action.debug.stepOut", stopped);
+                b(ui, Icon::Stop, "Parar (Shift+F5)", "workbench.action.debug.stop", true);
             });
             if wb.debug.stopped() {
-                ui.label(RichText::new(format!("Paused on {}", wb.debug.stop_reason)).size(12.0).color(pal.desc));
+                ui.label(RichText::new(format!("Pausado em {}", wb.debug.stop_reason)).size(12.0).color(pal.desc));
             }
         } else {
             if !wb.debug.configs.is_empty() {
@@ -782,7 +780,7 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
                 ui.horizontal(|ui| {
                     if ui
                         .add(egui::Button::new(RichText::new("▶").color(pal.gutter_added)).min_size(vec2(26.0, 22.0)))
-                        .on_hover_text("Start Debugging (F5)")
+                        .on_hover_text("Iniciar depuração (F5)")
                         .clicked()
                     {
                         wb.actions.push(Action::Run("workbench.action.debug.start".into(), None));
@@ -794,14 +792,14 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
                     });
                 });
             } else {
-                if primary_button(ui, &pal, "Run and Debug") {
+                if primary_button(ui, &pal, "Rodar e depurar") {
                     wb.actions.push(Action::Run("workbench.action.debug.start".into(), None));
                 }
-                ui.add(egui::Label::new(RichText::new("To customize Run and Debug, create a launch.json file.").color(pal.sidebar_fg)).wrap());
-                if ui.link("create a launch.json file").clicked() {
+                ui.add(egui::Label::new(RichText::new("Para configurar a depuração, crie um launch.json.").color(pal.sidebar_fg)).wrap());
+                if ui.link("criar um launch.json").clicked() {
                     wb.actions.push(Action::Run("debug.addConfiguration".into(), None));
                 }
-                if primary_button(ui, &pal, "Run Without Debugging (Ctrl+F5)") {
+                if primary_button(ui, &pal, "Rodar sem depurar (Ctrl+F5)") {
                     wb.actions.push(Action::Run("workbench.action.debug.run".into(), None));
                 }
             }
@@ -819,7 +817,7 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
             var_tree(wb, ui, &pal, &s.name, s.reference, 0);
         }
         // Call stack.
-        section(ui, &pal, "CALL STACK", &mut open);
+        section(ui, &pal, "PILHA DE CHAMADAS", &mut open);
         let frames = wb.debug.frames.clone();
         let mut select = None;
         for (i, f) in frames.iter().enumerate() {
@@ -912,11 +910,11 @@ fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, re
 fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
     let h = header(ui, &pal, "EXTENSIONS");
-    if header_button(ui, &pal, h, 0, Icon::Refresh, "Refresh") {
+    if header_button(ui, &pal, h, 0, Icon::Refresh, "Atualizar") {
         wb.extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
     }
     egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 12, top: 0, bottom: 6 }).show(ui, |ui| {
-        ui.add(egui::TextEdit::singleline(&mut wb.ext_query).hint_text("Search Extensions").desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::singleline(&mut wb.ext_query).hint_text("Buscar extensões").desired_width(f32::INFINITY));
     });
     let q = wb.ext_query.to_lowercase();
     let list: Vec<rustide_extensions::Extension> = wb
@@ -926,7 +924,7 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
         .cloned()
         .collect();
     let mut open = true;
-    section(ui, &pal, &format!("INSTALLED  ({})", list.len()), &mut open);
+    section(ui, &pal, &format!("INSTALADAS  ({})", list.len()), &mut open);
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         if list.is_empty() {
             ui.add_space(8.0);
@@ -935,7 +933,7 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
                 ui.add(
                     egui::Label::new(
                         RichText::new(format!(
-                            "No extensions found. Put extension folders in {} (VS Code extensions in ~/.vscode/extensions are read too).",
+                            "Nenhuma extensão encontrada. Coloque as pastas de extensão em {} (as de ~/.vscode/extensions também são lidas).",
                             rustide_config::paths::extensions_dir().display()
                         ))
                         .color(pal.desc)
@@ -976,7 +974,7 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
                 chips.push(format!("{} languages", e.languages.len()));
             }
             if e.has_code {
-                chips.push("needs extension host".into());
+                chips.push("precisa rodar código".into());
             }
             ui.painter().text(
                 pos2(x, r.min.y + 48.0),

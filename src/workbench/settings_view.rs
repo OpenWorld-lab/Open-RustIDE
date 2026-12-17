@@ -18,12 +18,12 @@ pub fn settings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     let mut open_json = false;
     page(ui, rect, pal.editor_bg, |ui| {
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut wb.settings_query).hint_text("Search settings").desired_width(ui.available_width() - 190.0));
-            if ui.button("Open Settings (JSON)").clicked() {
+            ui.add(egui::TextEdit::singleline(&mut wb.settings_query).hint_text("Buscar configurações").desired_width(ui.available_width() - 190.0));
+            if ui.button("Abrir configurações (JSON)").clicked() {
                 open_json = true;
             }
         });
-        ui.label(RichText::new(format!("User settings: {}", wb.settings.user_file.display())).size(11.5).color(pal.desc));
+        ui.label(RichText::new(format!("Configurações do usuário: {}", wb.settings.user_file.display())).size(11.5).color(pal.desc));
         ui.add_space(8.0);
         let q = wb.settings_query.to_lowercase();
         let mut group = String::new();
@@ -83,12 +83,12 @@ pub fn settings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
                     }
                 }
                 _ => {
-                    if ui.link("Edit in settings.json").clicked() {
+                    if ui.link("Editar no settings.json").clicked() {
                         open_json = true;
                     }
                 }
             }
-            if modified && ui.small_button("Reset Setting").clicked() {
+            if modified && ui.small_button("Voltar ao padrão").clicked() {
                 change = Some((def.key.into(), Value::Null));
             }
         }
@@ -98,7 +98,7 @@ pub fn settings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     }
     if let Some((k, v)) = change {
         if let Err(e) = wb.settings.set_user(&k, v) {
-            wb.notify(super::Severity::Error, &format!("Could not write settings: {e}"));
+            wb.notify(super::Severity::Error, &format!("Não deu para salvar as configurações: {e}"));
         }
         wb.pending_settings_apply = true;
     }
@@ -118,16 +118,16 @@ pub fn keybindings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     page(ui, rect, pal.editor_bg, |ui| {
         ui.horizontal(|ui| {
             ui.add(
-                egui::TextEdit::singleline(&mut wb.keybindings_query).hint_text("Type to search in keybindings").desired_width(ui.available_width() - 220.0),
+                egui::TextEdit::singleline(&mut wb.keybindings_query).hint_text("Digite para buscar nos atalhos").desired_width(ui.available_width() - 220.0),
             );
-            if ui.button("Open Keyboard Shortcuts (JSON)").clicked() {
+            if ui.button("Abrir atalhos (JSON)").clicked() {
                 open_json = true;
             }
         });
         ui.add_space(8.0);
         let q = wb.keybindings_query.to_lowercase();
         egui::Grid::new("kb-grid").striped(true).num_columns(4).spacing(vec2(24.0, 6.0)).show(ui, |ui| {
-            for h in ["Command", "Keybinding", "When", "Source"] {
+            for h in ["Comando", "Atalho", "Quando", "Código"] {
                 ui.label(RichText::new(h).strong());
             }
             ui.end_row();
@@ -155,24 +155,24 @@ pub fn welcome(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     page(ui, rect, pal.editor_bg, |ui| {
         ui.add_space(40.0);
         ui.label(RichText::new("Open RustIDE").size(34.0).color(pal.fg));
-        ui.label(RichText::new("Editing evolved, natively").size(18.0).color(pal.desc));
+        ui.label(RichText::new("Código nativo, rápido e seu").size(18.0).color(pal.desc));
         ui.add_space(24.0);
-        ui.label(RichText::new("Start").size(17.0).color(pal.fg));
+        ui.label(RichText::new("Começar").size(17.0).color(pal.fg));
         for (label, cmd) in [
-            ("New File...", "workbench.action.files.newUntitledFile"),
-            ("Open File...", "workbench.action.files.openFile"),
-            ("Open Folder...", "workbench.action.files.openFolder"),
-            ("Show All Commands", "workbench.action.showCommands"),
+            ("Novo arquivo...", "workbench.action.files.newUntitledFile"),
+            ("Abrir arquivo...", "workbench.action.files.openFile"),
+            ("Abrir pasta...", "workbench.action.files.openFolder"),
+            ("Mostrar todos os comandos", "workbench.action.showCommands"),
         ] {
             if ui.link(RichText::new(label).size(14.0)).clicked() {
                 wb.actions.push(Action::Run(cmd.into(), None));
             }
         }
         ui.add_space(20.0);
-        ui.label(RichText::new("Recent").size(17.0).color(pal.fg));
+        ui.label(RichText::new("Recentes").size(17.0).color(pal.fg));
         let recent = recent_folders();
         if recent.is_empty() {
-            ui.label(RichText::new("You have no recent folders.").color(pal.desc));
+            ui.label(RichText::new("Nenhuma pasta recente.").color(pal.desc));
         }
         for f in recent {
             if ui.link(f.to_string_lossy()).clicked() {
@@ -180,14 +180,14 @@ pub fn welcome(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
             }
         }
         ui.add_space(20.0);
-        ui.label(RichText::new("Customize").size(17.0).color(pal.fg));
-        if ui.link("Color Theme").clicked() {
+        ui.label(RichText::new("Personalizar").size(17.0).color(pal.fg));
+        if ui.link("Tema de cor").clicked() {
             wb.actions.push(Action::Run("workbench.action.selectTheme".into(), None));
         }
-        if ui.link("Settings").clicked() {
+        if ui.link("Configurações").clicked() {
             wb.actions.push(Action::Run("workbench.action.openSettings".into(), None));
         }
-        if ui.link("Keyboard Shortcuts").clicked() {
+        if ui.link("Atalhos de teclado").clicked() {
             wb.actions.push(Action::Run("workbench.action.openGlobalKeybindings".into(), None));
         }
     });
@@ -210,11 +210,11 @@ pub fn extension_details(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: 
         ui.label(RichText::new(&e.description).color(pal.fg));
         ui.add_space(12.0);
         if !e.themes.is_empty() {
-            ui.label(RichText::new("Color Themes").size(16.0).color(pal.fg));
+            ui.label(RichText::new("Temas de cor").size(16.0).color(pal.fg));
             for t in &e.themes {
                 ui.horizontal(|ui| {
                     ui.label(&t.label);
-                    if ui.button("Set Color Theme").clicked() {
+                    if ui.button("Definir tema de cor").clicked() {
                         let _ = wb.settings.set_user("workbench.colorTheme", Value::String(t.label.clone()));
                         wb.pending_settings_apply = true;
                     }
@@ -223,23 +223,28 @@ pub fn extension_details(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: 
         }
         if !e.languages.is_empty() {
             ui.add_space(8.0);
-            ui.label(RichText::new("Languages").size(16.0).color(pal.fg));
+            ui.label(RichText::new("Linguagens").size(16.0).color(pal.fg));
             for l in &e.languages {
                 ui.label(format!("{}  {}  {}", l.id, l.extensions.join(" "), l.line_comment.clone().map(|c| format!("(comment {c})")).unwrap_or_default()));
             }
         }
         if !e.commands.is_empty() {
             ui.add_space(8.0);
-            ui.label(RichText::new("Commands").size(16.0).color(pal.fg));
+            ui.label(RichText::new("Comandos").size(16.0).color(pal.fg));
             for (c, t) in e.commands.iter().take(50) {
                 ui.label(RichText::new(format!("{t}  ({c})")).color(pal.desc));
             }
         }
         ui.add_space(8.0);
-        ui.label(RichText::new(format!("{} grammars · {} snippet files · {} settings", e.grammars, e.snippets, e.settings)).color(pal.desc));
+        ui.label(RichText::new(format!("{} gramáticas · {} arquivos de snippets · {} configurações", e.grammars, e.snippets, e.settings)).color(pal.desc));
         if e.has_code {
             ui.add_space(8.0);
-            ui.label(RichText::new("This extension contains code that runs in an extension host. Open RustIDE applies its declarative contributions (themes, languages); running its code is not available yet.").color(pal.warning));
+            ui.label(
+                RichText::new(
+                    "Esta extensão tem código para rodar. O Open RustIDE já usa o que ela declara (temas, linguagens), mas ainda não roda o código dela.",
+                )
+                .color(pal.warning),
+            );
         }
     });
 }
@@ -250,15 +255,15 @@ pub fn empty_group(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), vec2(300.0, 160.0))));
     child.vertical_centered(|ui| {
         for (l, cmd) in [
-            ("Show All Commands", "workbench.action.showCommands"),
-            ("Go to File", "workbench.action.quickOpen"),
-            ("Find in Files", "workbench.view.search"),
-            ("Toggle Terminal", "workbench.action.terminal.toggleTerminal"),
+            ("Mostrar todos os comandos", "workbench.action.showCommands"),
+            ("Ir para o arquivo", "workbench.action.quickOpen"),
+            ("Localizar nos arquivos", "workbench.view.search"),
+            ("Mostrar ou esconder terminal", "workbench.action.terminal.toggleTerminal"),
         ] {
             let k = wb.keybindings.label_for(cmd).unwrap_or_default();
             ui.label(RichText::new(format!("{l}    {k}")).color(pal.desc));
         }
-        if wb.folder.is_none() && primary_button(ui, &pal, "Open Folder") {
+        if wb.folder.is_none() && primary_button(ui, &pal, "Abrir pasta") {
             wb.actions.push(Action::Run("workbench.action.files.openFolder".into(), None));
         }
     });

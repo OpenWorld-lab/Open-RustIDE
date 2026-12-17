@@ -60,13 +60,13 @@ impl Workbench {
             let n = self.active_doc().map(|d| d.ed.model.line_count()).unwrap_or(0);
             return match (line, self.active_doc().and_then(|d| d.path.clone())) {
                 (Some(l), Some(p)) => vec![(
-                    format!("Go to line {l}, character {col}"),
+                    format!("Ir para a linha {l}, coluna {col}"),
                     String::new(),
                     vec![],
                     Action::Open { path: p, pos: Some(Position::new(l.saturating_sub(1), col.saturating_sub(1))), preview: false },
                 )],
                 _ => vec![(
-                    format!("Current line count: {n}. Type a line number between 1 and {n} to navigate to."),
+                    format!("O arquivo tem {n} linhas. Digite um número de 1 a {n} para ir até ela."),
                     String::new(),
                     vec![],
                     Action::Run("noop".into(), None),
@@ -74,7 +74,7 @@ impl Workbench {
             };
         }
         if text.starts_with('@') {
-            return vec![("Go to Symbol in Editor".into(), "language server".into(), vec![], Action::Run("workbench.action.gotoSymbol".into(), None))];
+            return vec![("Ir para o símbolo".into(), "language server".into(), vec![], Action::Run("workbench.action.gotoSymbol".into(), None))];
         }
         // Files.
         if self.quick.as_ref().unwrap().files.is_none() {
@@ -177,7 +177,7 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
                 let te = ui.add(
                     egui::TextEdit::singleline(&mut q.text)
                         .desired_width(f32::INFINITY)
-                        .hint_text("Search files by name (append : to go to line or @ to go to symbol)")
+                        .hint_text("Buscar arquivo pelo nome (: vai para a linha, @ para um símbolo)")
                         .id(egui::Id::new("quick-text")),
                 );
                 if q.focus {
@@ -225,7 +225,7 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
                         }
                     }
                     if entries.is_empty() {
-                        ui.label(egui::RichText::new("No matching results").color(pal.desc));
+                        ui.label(egui::RichText::new("Nada encontrado").color(pal.desc));
                     }
                 });
                 let _ = Rect::NOTHING;
