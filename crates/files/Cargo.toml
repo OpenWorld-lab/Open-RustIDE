@@ -1,0 +1,11 @@
+[package]
+name = "ferrite-files"
+description = "File service: explorer tree, globs, watcher, text search, quick-open matching, file operations."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+regex.workspace = true
+walkdir.workspace = true
+serde_json.workspace = true

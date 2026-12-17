@@ -1,0 +1,10 @@
+[package]
+name = "ferrite-terminal"
+description = "Integrated terminal: a shell behind a pseudo terminal (ConPTY on Windows) and a VT screen with scrollback."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+portable-pty = "0.9"
+vte = "0.15"

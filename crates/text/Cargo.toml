@@ -1,0 +1,9 @@
+[package]
+name = "ferrite-text"
+description = "Text model: piece-table buffer, cursors, edit operations, undo/redo, find, line diff. No UI."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+regex.workspace = true

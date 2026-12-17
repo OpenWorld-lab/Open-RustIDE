@@ -1,0 +1,9 @@
+[package]
+name = "ferrite-config"
+description = "Settings (JSON with comments, layers, language overrides) and keybindings."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json.workspace = true

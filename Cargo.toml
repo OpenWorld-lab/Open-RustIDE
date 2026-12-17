@@ -1,0 +1,63 @@
+[workspace]
+resolver = "2"
+members = [".", "crates/*"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "MIT"
+
+[workspace.dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"
+walkdir = "2"
+
+ferrite-text = { path = "crates/text" }
+ferrite-config = { path = "crates/config" }
+ferrite-files = { path = "crates/files" }
+ferrite-rpc = { path = "crates/rpc" }
+ferrite-lsp = { path = "crates/lsp" }
+ferrite-dap = { path = "crates/dap" }
+ferrite-git = { path = "crates/git" }
+ferrite-terminal = { path = "crates/terminal" }
+ferrite-extensions = { path = "crates/extensions" }
+ferrite-syntax = { path = "crates/syntax" }
+
+# The workbench: the only crate that depends on the UI toolkit.
+[package]
+name = "ferrite"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Ferrite: an independent native code editor written in Rust"
+
+[[bin]]
+name = "ferrite"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+rfd = "0.15"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde_json.workspace = true
+regex.workspace = true
+ferrite-text.workspace = true
+ferrite-config.workspace = true
+ferrite-files.workspace = true
+ferrite-lsp.workspace = true
+ferrite-dap.workspace = true
+ferrite-git.workspace = true
+ferrite-rpc.workspace = true
+ferrite-terminal.workspace = true
+ferrite-extensions.workspace = true
+ferrite-syntax.workspace = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = "0.30"

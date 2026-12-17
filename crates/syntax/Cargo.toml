@@ -1,0 +1,8 @@
+[package]
+name = "ferrite-syntax"
+description = "Incremental line tokenizer producing TextMate-style scopes for highlighting."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]

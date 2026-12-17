@@ -1,0 +1,9 @@
+[package]
+name = "ferrite-rpc"
+description = "Content-Length framed JSON messages over a child process's stdio (shared by LSP and DAP)."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json.workspace = true

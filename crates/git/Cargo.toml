@@ -1,0 +1,9 @@
+[package]
+name = "ferrite-git"
+description = "Git through the git command line, as VS Code's built-in git extension does."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferrite-rpc.workspace = true
