@@ -165,6 +165,7 @@ pub struct Workbench {
     pub explorer_selected: Option<PathBuf>,
     pub screenshot: Option<PathBuf>,
     shot_wait_lsp: Option<Instant>,
+    shot_wait_debug: Option<Instant>,
     frame: u64,
     shot_requested: bool,
     pub font_size: f32,
@@ -257,6 +258,7 @@ impl Workbench {
             explorer_selected: None,
             screenshot,
             shot_wait_lsp: None,
+            shot_wait_debug: None,
             frame: 0,
             shot_requested: false,
             font_size: 14.0,
@@ -323,6 +325,24 @@ impl Workbench {
     /// `busca`, `git`, `paleta`, `configuracoes` and `claro` (the editor in the light theme).
     fn prepare_screenshot_scene(&mut self, scene: &str) {
         if scene == "boas-vindas" {
+            return;
+        }
+        if scene == "depurar" {
+            // A small Python program stopped at a breakpoint (needs debugpy installed).
+            let dir = std::env::temp_dir().join("open-rustide-depurar");
+            let _ = std::fs::create_dir_all(&dir);
+            let file = dir.join("contas.py");
+            let src = "def media(valores):\n    total = sum(valores)\n    quantidade = len(valores)\n    return total / quantidade\n\n\nnotas = [7.5, 9.0, 6.0, 8.5]\nresultado = media(notas)\nprint(f\"Média: {resultado:.2f}\")\n";
+            let _ = std::fs::write(&file, src);
+            self.open_folder(dir);
+            self.open_path(&file, None, false);
+            self.debug.breakpoints.entry(file).or_default().insert(3);
+            self.view = View::Debug;
+            self.panel_visible = true;
+            self.panel_view = PanelView::DebugConsole;
+            self.panel_height = 170.0;
+            self.actions.push(Action::Run("workbench.action.debug.start".into(), None));
+            self.shot_wait_debug = Some(Instant::now());
             return;
         }
         let here = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -1298,7 +1318,8 @@ impl Workbench {
             let has = self.active_doc().map(|d| !d.inlay.is_empty()).unwrap_or(false);
             !has && t.elapsed() < Duration::from_secs(180)
         });
-        if self.frame >= 120 && !self.shot_requested && lsp_pending != Some(true) {
+        let debug_pending = self.shot_wait_debug.map(|t| !(self.debug.stopped() && !self.debug.variables.is_empty()) && t.elapsed() < Duration::from_secs(60));
+        if self.frame >= 120 && !self.shot_requested && lsp_pending != Some(true) && debug_pending != Some(true) {
             self.shot_requested = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }

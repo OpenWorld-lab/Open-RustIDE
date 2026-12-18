@@ -1004,7 +1004,7 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
         section(ui, &pal, "VARIÁVEIS", &mut open);
         let scopes = wb.debug.scopes.clone();
         for s in scopes {
-            var_tree(wb, ui, &pal, &s.name, s.reference, 0);
+            var_tree(wb, ui, &pal, &s.name, None, s.reference, 0);
         }
         // Call stack.
         section(ui, &pal, "PILHA DE CHAMADAS", &mut open);
@@ -1050,7 +1050,14 @@ fn debug(wb: &mut Workbench, ui: &mut egui::Ui) {
     });
 }
 
-fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, reference: i64, depth: usize) {
+/// `name: value` in the same monospace style for every variable, expandable or not.
+fn var_label(ui: &egui::Ui, r: Rect, x: f32, name: &str, value: &str, pal: &Palette) {
+    let font = FontId::monospace(12.5);
+    let nr = ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, format!("{name}:"), font.clone(), Color32::from_rgb(0xc5, 0x86, 0xc0));
+    row_text(ui, nr.max.x + 6.0, r.center().y, r.max.x - 8.0, value, font, pal.list_highlight);
+}
+
+fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, value: Option<&str>, reference: i64, depth: usize) {
     let expanded = wb.debug.expanded.contains(&reference) || depth == 0;
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
     if resp.hovered() {
@@ -1063,7 +1070,12 @@ fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, re
         if expanded { Icon::ChevronDown } else { Icon::ChevronRight },
         pal.sidebar_fg,
     );
-    ui.painter().text(pos2(x + 16.0, r.center().y), Align2::LEFT_CENTER, name, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
+    match value {
+        Some(v) => var_label(ui, r, x + 16.0, name, v, pal),
+        None => {
+            ui.painter().text(pos2(x + 16.0, r.center().y), Align2::LEFT_CENTER, name, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
+        }
+    }
     if resp.clicked() && depth > 0 && !wb.debug.expanded.remove(&reference) {
         wb.debug.expanded.insert(reference);
         if !wb.debug.variables.contains_key(&reference) {
@@ -1078,18 +1090,14 @@ fn var_tree(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette, name: &str, re
     let vars = wb.debug.variables.get(&reference).cloned().unwrap_or_default();
     for v in vars {
         if v.reference > 0 {
-            var_tree(wb, ui, pal, &format!("{}: {}", v.name, v.value), v.reference, depth + 1);
+            var_tree(wb, ui, pal, &v.name, Some(&v.value), v.reference, depth + 1);
         } else {
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::hover());
-            let x = r.min.x + 8.0 + (depth + 1) as f32 * 12.0 + 16.0;
-            let nr = ui.painter().text(
-                pos2(x, r.center().y),
-                Align2::LEFT_CENTER,
-                format!("{}:", v.name),
-                FontId::monospace(12.5),
-                Color32::from_rgb(0xc5, 0x86, 0xc0),
-            );
-            ui.painter().text(pos2(nr.max.x + 6.0, r.center().y), Align2::LEFT_CENTER, &v.value, FontId::monospace(12.5), pal.list_highlight);
+            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::hover());
+            if resp.hovered() {
+                style::row_fill(ui.painter(), r, pal.list_hover);
+            }
+            var_label(ui, r, r.min.x + 8.0 + (depth + 1) as f32 * 12.0 + 16.0, &v.name, &v.value, pal);
+            resp.on_hover_text(format!("{} = {}", v.name, v.value));
         }
     }
 }

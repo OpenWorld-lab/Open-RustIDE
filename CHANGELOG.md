@@ -29,6 +29,7 @@
 - Quando o servidor de linguagem para, aparece um aviso dizendo onde ver o motivo (e, para o rust-analyzer, como instalar).
 - Correção: o pedido de dicas mandava uma linha além do fim do arquivo e o servidor recusava.
 - **Diff lado a lado** no controle de versão: clicar num arquivo alterado mostra a versão anterior à esquerda e a atual à direita, alinhadas, com cores de sintaxe, contagem +/−, setas para a alteração anterior/próxima e `Abrir arquivo`. Arquivos preparados comparam HEAD com o índice.
+- Depurador verificado de ponta a ponta com um adaptador real (debugpy): para no breakpoint, mostra variáveis, pilha de chamadas e console. As variáveis agora aparecem todas no mesmo estilo `nome: valor`. Para cada linguagem é preciso ter o adaptador instalado (`debug.adapters`).
 
 ## Ciclo 1 — Fundação
 
