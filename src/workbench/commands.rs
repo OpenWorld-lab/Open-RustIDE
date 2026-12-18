@@ -53,6 +53,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("workbench.action.reopenClosedEditor", "Exibir: reabrir editor fechado"),
     ("workbench.action.keepEditor", "Exibir: manter editor aberto"),
     ("workbench.action.nextEditor", "Exibir: próximo editor"),
+    ("workbench.action.navigateBack", "Ir: voltar"),
+    ("workbench.action.navigateForward", "Ir: avançar"),
     ("workbench.action.previousEditor", "Exibir: editor anterior"),
     ("workbench.action.splitEditor", "Exibir: dividir editor"),
     ("workbench.action.toggleSidebarVisibility", "Exibir: barra lateral"),
@@ -351,6 +353,8 @@ impl Workbench {
                 }
             }
             "workbench.action.keepEditor" => self.pin_active(),
+            "workbench.action.navigateBack" => self.navigate(false),
+            "workbench.action.navigateForward" => self.navigate(true),
             "workbench.action.nextEditor" | "workbench.action.previousEditor" => {
                 let g = &mut self.groups[self.active_group];
                 let n = g.tabs.len();

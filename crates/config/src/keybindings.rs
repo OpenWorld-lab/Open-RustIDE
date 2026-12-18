@@ -108,6 +108,8 @@ pub const DEFAULTS: &[(&str, &str, Option<&str>)] = &[
     ("ctrl+w", "workbench.action.closeActiveEditor", None),
     ("ctrl+f4", "workbench.action.closeActiveEditor", None),
     ("ctrl+shift+t", "workbench.action.reopenClosedEditor", None),
+    ("alt+left", "workbench.action.navigateBack", None),
+    ("alt+right", "workbench.action.navigateForward", None),
     ("ctrl+tab", "workbench.action.nextEditor", None),
     ("ctrl+pagedown", "workbench.action.nextEditor", None),
     ("ctrl+shift+tab", "workbench.action.previousEditor", None),

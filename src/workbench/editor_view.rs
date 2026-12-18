@@ -113,10 +113,14 @@ fn tabs_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize, rect: Rect) {
         } else if resp.hovered() {
             ui.painter().rect_filled(pill, style::RADIUS_BUTTON, pal.list_hover.gamma_multiply(0.7));
         }
-        // Language badge.
-        ui.painter().circle_filled(pos2(r.min.x + 16.0, r.center().y), 3.5, color);
+        // File-type icon (a dot for pages that are not files).
+        if let Tab::Doc(_) = tab {
+            icons::file_icon(ui.painter(), pos2(r.min.x + 16.0, r.center().y), &title, 15.0);
+        } else {
+            ui.painter().circle_filled(pos2(r.min.x + 16.0, r.center().y), 3.5, color);
+        }
         let fg = if active { pal.tab_active_fg } else { pal.tab_inactive_fg };
-        let text_pos = pos2(r.min.x + 27.0, r.center().y - galley.size().y / 2.0);
+        let text_pos = pos2(r.min.x + 29.0, r.center().y - galley.size().y / 2.0);
         if is_preview {
             let mut job = egui::text::LayoutJob::simple_singleline(title, font.clone(), fg);
             job.sections[0].format.italics = true;
@@ -280,6 +284,19 @@ fn layout(wb: &Workbench, rect: Rect, lines: usize) -> Layout {
 }
 
 /// Display text of a line with tabs expanded, and a char-column -> display-column map.
+/// Leading whitespace in columns, or None for a blank line.
+fn leading_cols(line: &str, tab: usize) -> Option<usize> {
+    let mut col = 0;
+    for c in line.chars() {
+        match c {
+            ' ' => col += 1,
+            '\t' => col += tab.max(1) - col % tab.max(1),
+            _ => return Some(col),
+        }
+    }
+    None
+}
+
 fn expand_tabs(line: &str, tab: usize, limit: usize) -> (String, Vec<usize>) {
     let mut out = String::with_capacity(line.len());
     let mut map = Vec::with_capacity(line.len() + 1);
@@ -319,6 +336,8 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
     let beyond_last = wb.settings.bool("editor.scrollBeyondLastLine", true);
     let stop_after = wb.settings.get("editor.stopRenderingLineAfter").as_i64().unwrap_or(10000);
     let stop_after = if stop_after < 0 { usize::MAX } else { stop_after as usize };
+    let bracket_colors = wb.settings.bool("editor.bracketPairColorization.enabled", true);
+    let sticky_on = wb.settings.bool("editor.stickyScroll.enabled", true);
     let blink_solid = wb.settings.string("editor.cursorBlinking") == "solid";
     let cursor_style = wb.settings.string("editor.cursorStyle");
     let render_ws = wb.settings.string("editor.renderWhitespace");
@@ -502,6 +521,37 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
     };
     let _lang = doc.language.clone();
     let model_lines = line_count;
+    let line_depths: Vec<u32> = (first..last).map(|l| doc.bracket_depth(l)).collect();
+    // Indent guides: each line's indent in columns; blank lines take the next non-blank line's,
+    // so guides run through the empty lines of a block.
+    let guide_level = |l: usize| -> usize {
+        let mut k = l;
+        while k < line_count && k < l + 200 {
+            if let Some(n) = leading_cols(&doc.ed.model.line(k), tab) {
+                return n;
+            }
+            k += 1;
+        }
+        0
+    };
+    // The active guide: the one just left of the cursor line's text, over the lines of that block.
+    let active_guide: Option<(usize, usize, usize)> = (tab > 0)
+        .then(|| {
+            let c = primary.head.line;
+            let lvl = guide_level(c);
+            if lvl < tab {
+                return None;
+            }
+            let (mut a, mut b) = (c, c);
+            while a > 0 && c - a < 2000 && guide_level(a - 1) >= lvl {
+                a -= 1;
+            }
+            while b + 1 < line_count && b - c < 2000 && guide_level(b + 1) >= lvl {
+                b += 1;
+            }
+            Some((lvl - tab, a, b))
+        })
+        .flatten();
     for line in first..last {
         let y = rect.min.y + line as f32 * lh - doc.scroll.y;
         let text = doc.ed.model.line(line);
@@ -551,12 +601,14 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             tp.rect_filled(r, 0.0, pal.selection);
         }
         // Indent guides.
-        let indent = disp.chars().take_while(|c| *c == ' ').count();
+        let indent = guide_level(line);
         let mut g = tab;
         while g <= indent && tab > 0 {
-            let gx = x0 + (g - tab) as f32 * cw;
+            let col = g - tab;
+            let gx = (x0 + col as f32 * cw).round() + 0.5;
             if gx > lay.text_left - 1.0 {
-                tp.vline(gx + 0.5, y..=y + lh, Stroke::new(1.0_f32, pal.indent_guide));
+                let active = active_guide.map(|(c, a, b)| c == col && line >= a && line <= b).unwrap_or(false);
+                tp.vline(gx, y..=y + lh, Stroke::new(1.0_f32, if active { pal.indent_guide_active } else { pal.indent_guide }));
             }
             g += tab;
         }
@@ -577,12 +629,14 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             }
         }
         // Text with token colors.
+        let mut depth = line_depths[line - first];
         let model = &doc.ed.model;
         let toks = doc.tokens.tokens(line, model_lines, &|i| model.line(i)).to_vec();
         let mut job = egui::text::LayoutJob::default();
         let fmt = |c: Color32, italic: bool| egui::TextFormat { font_id: font.clone(), color: c, italics: italic, ..Default::default() };
         let chars: Vec<char> = disp.chars().collect();
         let mut colors: Vec<(Color32, bool)> = vec![(pal.editor_fg, false); chars.len()];
+        let mut quoted = vec![false; chars.len()];
         for t in &toks {
             let rule = wb.theme.token_style(t.scope);
             let (c, it) = rule.map(|r| (r.foreground.map(style::c).unwrap_or(pal.editor_fg), r.italic)).unwrap_or((pal.editor_fg, false));
@@ -590,6 +644,29 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             let b = vcol(&map, t.end).min(chars.len());
             if a < b {
                 colors[a..b].fill((c, it));
+                if t.scope.contains("string") || t.scope.contains("comment") {
+                    quoted[a..b].fill(true);
+                }
+            }
+        }
+        // Bracket pair colors: cycle three colors by nesting depth, outside strings and comments.
+        if bracket_colors {
+            for (k, ch) in chars.iter().enumerate() {
+                match ch {
+                    '(' | '[' | '{' => {
+                        if !quoted[k] {
+                            colors[k] = (pal.brackets[depth as usize % 3], false);
+                        }
+                        depth += 1;
+                    }
+                    ')' | ']' | '}' => {
+                        depth = depth.saturating_sub(1);
+                        if !quoted[k] {
+                            colors[k] = (pal.brackets[depth as usize % 3], false);
+                        }
+                    }
+                    _ => {}
+                }
             }
         }
         let mut i = 0;
@@ -721,6 +798,74 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             };
             tp.rect_filled(r, 0.0, pal.cursor);
         }
+    }
+    // Sticky scroll: the header lines of the blocks the top visible line sits in, pinned on top.
+    let mut sticky_jump: Option<usize> = None;
+    if sticky_on && first > 0 && tab > 0 {
+        let mut heads: Vec<usize> = Vec::new();
+        let mut lvl = guide_level(first);
+        let mut l = first;
+        while l > 0 && lvl > 0 && first - l < 3000 {
+            l -= 1;
+            let t = doc.ed.model.line(l);
+            let Some(n) = leading_cols(&t, tab) else { continue };
+            let s = t.trim_start();
+            let closing = s.starts_with(['}', ')', ']', '#', '*']) || s.starts_with("//");
+            if n < lvl && !closing {
+                heads.push(l);
+                lvl = n;
+            }
+        }
+        heads.reverse();
+        heads.truncate(5);
+        let model = &doc.ed.model;
+        let x0 = lay.text_left - doc.scroll.x;
+        for (k, &h) in heads.iter().enumerate() {
+            let y = rect.min.y + k as f32 * lh;
+            let row = Rect::from_min_max(pos2(rect.min.x, y), pos2(lay.content.max.x, y + lh));
+            let resp = ui.interact(row, egui::Id::new(("sticky", gi, k)), Sense::click());
+            painter.rect_filled(row, 0.0, if resp.hovered() { pal.line_highlight } else { pal.editor_bg });
+            painter.text(pos2(lay.numbers_right, y + lh / 2.0), Align2::RIGHT_CENTER, (h + 1).to_string(), font.clone(), pal.line_num);
+            let text = model.line(h);
+            let (disp, map) = expand_tabs(&text, tab, stop_after);
+            let chars: Vec<char> = disp.chars().collect();
+            let mut colors = vec![pal.editor_fg; chars.len()];
+            for t in doc.tokens.tokens(h, model_lines, &|i| model.line(i)).iter() {
+                let c = wb.theme.token_style(t.scope).and_then(|r| r.foreground).map(style::c).unwrap_or(pal.editor_fg);
+                let (a, b) = (vcol(&map, t.start).min(chars.len()), vcol(&map, t.end).min(chars.len()));
+                if a < b {
+                    colors[a..b].fill(c);
+                }
+            }
+            let mut job = egui::text::LayoutJob::default();
+            let mut i = 0;
+            while i < chars.len() {
+                let c = colors[i];
+                let mut j = i;
+                while j < chars.len() && colors[j] == c {
+                    j += 1;
+                }
+                job.append(&chars[i..j].iter().collect::<String>(), 0.0, egui::TextFormat { font_id: font.clone(), color: c, ..Default::default() });
+                i = j;
+            }
+            let galley = ui.fonts(|f| f.layout_job(job));
+            tp.galley(pos2(x0, y + (lh - galley.size().y) / 2.0), galley, pal.editor_fg);
+            if resp.clicked() {
+                sticky_jump = Some(h);
+            }
+        }
+        if !heads.is_empty() {
+            // A soft shadow under the pinned rows separates them from the scrolling text.
+            let bottom = rect.min.y + heads.len() as f32 * lh;
+            painter.hline(rect.min.x..=lay.content.max.x, bottom - 0.5, Stroke::new(1.0_f32, pal.card_border));
+            for s in 0..6 {
+                let a = (40.0 * (1.0 - s as f32 / 6.0)) as u8;
+                painter.hline(rect.min.x..=lay.content.max.x, bottom + s as f32 + 0.5, Stroke::new(1.0_f32, Color32::from_black_alpha(a)));
+            }
+        }
+    }
+    if let Some(h) = sticky_jump {
+        doc.scroll.y = h as f32 * lh;
     }
     // Minimap: 1px per char, 2px per line, colored by token (VS Code renders characters).
     if let Some(mm) = lay.minimap {

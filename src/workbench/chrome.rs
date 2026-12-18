@@ -105,6 +105,9 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
                     run(wb, ui, "Zoom normal", "workbench.action.zoomReset");
                 });
                 ui.menu_button("Ir", |ui| {
+                    run(wb, ui, "Voltar", "workbench.action.navigateBack");
+                    run(wb, ui, "Avançar", "workbench.action.navigateForward");
+                    ui.separator();
                     run(wb, ui, "Ir para o arquivo...", "workbench.action.quickOpen");
                     run(wb, ui, "Ir para o símbolo...", "workbench.action.gotoSymbol");
                     run(wb, ui, "Ir para a definição", "editor.action.revealDefinition");
@@ -145,12 +148,30 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
             let right_reserved = 84.0;
             let mut cw = 460.0f32.min(r.width() * 0.4);
             let mut cx = r.center().x - cw / 2.0;
-            if cx < menus_end + 16.0 {
-                cx = menus_end + 16.0;
+            // Room on the left of it for the Back and Forward arrows.
+            if cx < menus_end + 80.0 {
+                cx = menus_end + 80.0;
                 cw = cw.min(r.max.x - right_reserved - cx);
             }
             if cw >= 180.0 {
                 let cc = Rect::from_min_size(pos2(cx, r.center().y - 15.0), vec2(cw, 30.0));
+                for (k, (icon, cmd, tip, can)) in [
+                    (Icon::ArrowLeft, "workbench.action.navigateBack", "Voltar (Alt+←)", !wb.nav_back.is_empty()),
+                    (Icon::ArrowRight, "workbench.action.navigateForward", "Avançar (Alt+→)", !wb.nav_fwd.is_empty()),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let b = Rect::from_center_size(pos2(cc.min.x - 58.0 + k as f32 * 30.0, cc.center().y), vec2(28.0, 28.0));
+                    let resp = ui.interact(b, egui::Id::new(("nav", k)), if can { Sense::click() } else { Sense::hover() }).on_hover_text(tip);
+                    if can && resp.hovered() {
+                        ui.painter().rect_filled(b, style::RADIUS_BUTTON, pal.surface);
+                    }
+                    icons::paint(ui.painter(), b.shrink(8.0), icon, if can { pal.fg } else { pal.desc.gamma_multiply(0.6) });
+                    if can && resp.clicked() {
+                        wb.actions.push(Action::Run(cmd.into(), None));
+                    }
+                }
                 let resp = ui.interact(cc, egui::Id::new("command-center"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
                 ui.painter().rect(
                     cc,

@@ -45,6 +45,8 @@ pub fn registry() -> Vec<SettingDef> {
         s!("editor.renderWhitespace", "selection", "Mostrar espaços em branco.", ["none", "selection", "all"]),
         s!("editor.renderLineHighlight", "line", "Destacar a linha atual.", ["none", "line"]),
         s!("editor.minimap.enabled", true, "Mostrar o minimapa."),
+        s!("editor.bracketPairColorization.enabled", true, "Colorir pares de colchetes pelo nível de aninhamento."),
+        s!("editor.stickyScroll.enabled", true, "Fixar no topo as linhas dos blocos em que o cursor está ao rolar."),
         s!("editor.minimap.maxColumn", 120, "Máximo de colunas desenhadas no minimapa."),
         s!("editor.wordSeparators", "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?", "Caracteres que separam palavras."),
         s!("editor.autoClosingBrackets", "languageDefined", "Fechar parênteses e chaves sozinho.", ["languageDefined", "never"]),

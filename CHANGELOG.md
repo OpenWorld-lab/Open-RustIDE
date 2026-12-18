@@ -17,7 +17,12 @@
 - Diálogos e avisos com cantos, sombra e botão principal azul. Apagar fica em vermelho.
 - Textos de dica dos campos em cinza, para não parecerem texto digitado.
 - A barra lateral se ajusta a janelas estreitas e a busca não transborda mais.
-## Ciclo 1 — Fundação
+- Ícones de arquivo discretos (uma folha com a ponta dobrada, na cor da linguagem em tom suave) na árvore, nas abas e na busca, no lugar das bolinhas coloridas. Configurações, Git e imagens têm desenho próprio.
+- Guias finas de indentação sempre visíveis na árvore de arquivos.
+- Editor: cores por nível nos pares de colchetes (`editor.bracketPairColorization.enabled`), guias de indentação que atravessam linhas em branco e guia ativa realçada.
+- Rolagem fixa: ao rolar, as linhas de abertura dos blocos em que você está ficam presas no topo e levam até elas com um clique (`editor.stickyScroll.enabled`).
+- Voltar e Avançar entre os lugares visitados: setas na barra de título, menu Ir e Alt+← / Alt+→.
+- Tema escuro em cinzas neutros, com cores de sintaxe mais legíveis.## Ciclo 1 — Fundação
 
 - O projeto agora se chama **Open RustIDE** e tem logo própria da família Open World: colchetes de código com um cursor ciano.
 - Temas padrão **Open World Escuro** e **Open World Claro**, com as cores, cantos e sombras da marca. Quem tinha escolhido os temas antigos passa para os novos automaticamente.

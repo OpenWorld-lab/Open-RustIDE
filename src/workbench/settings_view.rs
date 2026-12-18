@@ -61,19 +61,24 @@ pub fn settings_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect) {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         let control_w = 280.0f32.min(ui.available_width() * 0.45);
-                        ui.allocate_ui_with_layout(vec2(ui.available_width() - control_w - 12.0, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-                            ui.horizontal(|ui| {
-                                if modified {
-                                    ui.label(RichText::new("●").size(10.0).color(pal.accent_ink));
+                        let left =
+                            ui.allocate_ui_with_layout(vec2(ui.available_width() - control_w - 12.0, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                                ui.horizontal(|ui| {
+                                    if modified {
+                                        ui.label(RichText::new("●").size(10.0).color(pal.accent_ink));
+                                    }
+                                    ui.add(
+                                        egui::Label::new(RichText::new(def.description.trim_end_matches('.')).font(style::semibold(13.0)).color(pal.fg)).wrap(),
+                                    );
+                                });
+                                ui.label(RichText::new(def.key).monospace().size(11.0).color(pal.desc));
+                                if modified && ui.link(RichText::new("Voltar ao padrão").size(11.5)).clicked() {
+                                    change = Some((def.key.into(), Value::Null));
                                 }
-                                ui.add(egui::Label::new(RichText::new(def.description.trim_end_matches('.')).font(style::semibold(13.0)).color(pal.fg)).wrap());
                             });
-                            ui.label(RichText::new(def.key).monospace().size(11.0).color(pal.desc));
-                            if modified && ui.link(RichText::new("Voltar ao padrão").size(11.5)).clicked() {
-                                change = Some((def.key.into(), Value::Null));
-                            }
-                        });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match &cur {
+                        // Bound the control column to the text's height, so the card hugs its content.
+                        let h = left.response.rect.height().max(28.0);
+                        ui.allocate_ui_with_layout(vec2(ui.available_width(), h), egui::Layout::right_to_left(egui::Align::Center), |ui| match &cur {
                             Value::Bool(b) => {
                                 let mut v = *b;
                                 let label = if v { "Ligado" } else { "Desligado" };

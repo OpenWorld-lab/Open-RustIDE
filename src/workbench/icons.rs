@@ -37,6 +37,8 @@ pub enum Icon {
     NewFile,
     NewFolder,
     Collapse,
+    ArrowLeft,
+    ArrowRight,
 }
 
 pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
@@ -196,6 +198,12 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(at(4.0, 4.0), at(8.0, 4.0));
             line(at(6.0, 2.0), at(6.0, 6.0));
         }
+        Icon::ArrowLeft | Icon::ArrowRight => {
+            let k = if icon == Icon::ArrowLeft { 1.0 } else { -1.0 };
+            line(at(6.0 * k, 0.0), at(-6.0 * k, 0.0));
+            line(at(-6.0 * k, 0.0), at(-k, -5.0));
+            line(at(-6.0 * k, 0.0), at(-k, 5.0));
+        }
         Icon::Collapse => {
             p.rect_stroke(Rect::from_min_max(at(-6.0, -6.0), at(6.0, 6.0)), 1.0, st, eframe::egui::StrokeKind::Middle);
             line(at(-3.0, 0.0), at(3.0, 0.0));
@@ -207,7 +215,7 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
 pub fn file_color(name: &str) -> Color32 {
     let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
     match ext.as_str() {
-        "rs" => Color32::from_rgb(0xde, 0x8a, 0x5a),
+        "rs" => Color32::from_rgb(0x8e, 0xa0, 0xa8),
         "ts" | "tsx" => Color32::from_rgb(0x51, 0x9a, 0xba),
         "js" | "jsx" | "mjs" => Color32::from_rgb(0xcb, 0xcb, 0x41),
         "py" => Color32::from_rgb(0x51, 0x9a, 0xba),
@@ -220,5 +228,42 @@ pub fn file_color(name: &str) -> Color32 {
         "c" | "h" | "cpp" | "hpp" | "cc" => Color32::from_rgb(0xa0, 0x74, 0xc4),
         "lock" => Color32::from_rgb(0x8d, 0xc1, 0x49),
         _ => Color32::from_rgb(0x8c, 0x8c, 0x8c),
+    }
+}
+
+/// Paints a file icon centred on `c`, about `size` px tall: one quiet page shape for every
+/// file, tinted by language, with its own drawing only for settings, Git and image files.
+pub fn file_icon(p: &Painter, c: Pos2, name: &str, size: f32) {
+    let lower = name.to_lowercase();
+    let ext = lower.rsplit('.').next().unwrap_or("");
+    // Muted: half-way between the language color and grey, so a long list stays calm.
+    let base = file_color(name);
+    let grey = Color32::from_rgb(0x9a, 0x9a, 0x9a);
+    let col = Color32::from_rgb(
+        ((base.r() as u16 + grey.r() as u16) / 2) as u8,
+        ((base.g() as u16 + grey.g() as u16) / 2) as u8,
+        ((base.b() as u16 + grey.b() as u16) / 2) as u8,
+    );
+    let box_ = Rect::from_center_size(c, vec2(size, size));
+    if lower.starts_with(".git") {
+        return paint(p, box_.shrink(1.0), Icon::Scm, grey);
+    }
+    if matches!(ext, "toml" | "lock" | "ini" | "cfg" | "conf" | "yaml" | "yml" | "env") {
+        return paint(p, box_.shrink(1.0), Icon::Gear, grey);
+    }
+    let u = size / 16.0;
+    let st = Stroke::new((1.2 * u).max(1.0), col);
+    let at = |x: f32, y: f32| pos2(c.x + x * u, c.y + y * u);
+    // Page with a folded top-right corner.
+    let outline = vec![at(-5.0, -7.0), at(2.0, -7.0), at(5.5, -3.5), at(5.5, 7.0), at(-5.0, 7.0), at(-5.0, -7.0)];
+    p.add(Shape::line(outline, st));
+    p.add(Shape::line(vec![at(2.0, -7.0), at(2.0, -3.5), at(5.5, -3.5)], st));
+    if matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "ico" | "webp" | "bmp" | "svg") {
+        // A small mountain for images.
+        p.add(Shape::line(vec![at(-3.0, 4.5), at(-0.5, 1.5), at(1.0, 3.0), at(2.0, 2.0), at(3.5, 4.5)], st));
+    } else {
+        // Two text lines, shorter one last.
+        p.line_segment([at(-2.5, 0.5), at(3.0, 0.5)], st);
+        p.line_segment([at(-2.5, 3.5), at(1.0, 3.5)], st);
     }
 }

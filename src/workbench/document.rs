@@ -26,6 +26,8 @@ pub struct Document {
     pub disk_mtime: Option<SystemTime>,
     pub reveal: bool,
     pub seen_version: u64,
+    /// Bracket nesting depth at the start of each line, for the version it was computed at.
+    pub bracket_depths: (u64, Vec<u32>),
 }
 
 pub fn mtime(p: &Path) -> Option<SystemTime> {
@@ -82,6 +84,7 @@ impl Document {
             encoding,
             tokens: TokenCache::new(language),
             scroll: Vec2::ZERO,
+            bracket_depths: (u64::MAX, Vec::new()),
             diagnostics: Vec::new(),
             hunks: Vec::new(),
             head_text: None,
@@ -104,6 +107,29 @@ impl Document {
 
     pub fn version(&self) -> u64 {
         self.ed.model.version
+    }
+
+    /// Bracket depth at the start of `line`. Recomputed for the whole file only after an edit.
+    pub fn bracket_depth(&mut self, line: usize) -> u32 {
+        let v = self.version();
+        if self.bracket_depths.0 != v {
+            let n = self.ed.model.line_count();
+            let mut out = Vec::with_capacity(n + 1);
+            let mut depth = 0u32;
+            for l in 0..n {
+                out.push(depth);
+                for ch in self.ed.model.line(l).chars() {
+                    match ch {
+                        '(' | '[' | '{' => depth += 1,
+                        ')' | ']' | '}' => depth = depth.saturating_sub(1),
+                        _ => {}
+                    }
+                }
+            }
+            out.push(depth);
+            self.bracket_depths = (v, out);
+        }
+        self.bracket_depths.1.get(line).copied().unwrap_or(0)
     }
 
     pub fn set_language(&mut self, lang: &str) {

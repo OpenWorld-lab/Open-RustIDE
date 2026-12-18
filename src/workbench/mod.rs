@@ -175,6 +175,10 @@ pub struct Workbench {
     pub pending_settings_apply: bool,
     /// Theme forced by a `--scene`, so screenshots of it survive the first settings pass.
     scene_theme: Option<String>,
+    /// Where Go Back / Go Forward lead: (file, cursor) pairs, most recent last.
+    pub nav_back: Vec<(PathBuf, Position)>,
+    pub nav_fwd: Vec<(PathBuf, Position)>,
+    nav_moving: bool,
     pub cursor_screen: Option<egui::Pos2>,
     pub symbols_doc: Option<u64>,
     pub symbols_picker_pending: bool,
@@ -256,6 +260,9 @@ impl Workbench {
             last_autosave_check: Instant::now(),
             pending_settings_apply: false,
             scene_theme: None,
+            nav_back: Vec::new(),
+            nav_fwd: Vec::new(),
+            nav_moving: false,
             cursor_screen: None,
             symbols_doc: None,
             symbols_picker_pending: false,
@@ -622,12 +629,48 @@ impl Workbench {
 
     /// Opens a file in the active group (VS Code `openEditor`): reuses an open tab, else
     /// replaces the preview tab when `preview` and `workbench.editor.enablePreview` are on.
+    /// The active editor's file and cursor, if it is a file on disk.
+    pub fn current_location(&self) -> Option<(PathBuf, Position)> {
+        let d = self.docs.get(&self.active_doc_id()?)?;
+        Some((d.path.clone()?, d.ed.primary().head))
+    }
+
+    /// Go Back (`forward == false`) or Go Forward through the places visited.
+    pub fn navigate(&mut self, forward: bool) {
+        let target = if forward { self.nav_fwd.pop() } else { self.nav_back.pop() };
+        let Some((path, pos)) = target else { return };
+        if let Some(here) = self.current_location() {
+            if forward {
+                self.nav_back.push(here)
+            } else {
+                self.nav_fwd.push(here)
+            }
+        }
+        self.nav_moving = true;
+        self.open_path(&path, Some(pos), false);
+        self.nav_moving = false;
+    }
+
     pub fn open_path(&mut self, path: &Path, pos: Option<Position>, preview: bool) {
         if path.is_dir() {
             self.open_folder(path.to_path_buf());
             return;
         }
         let path = std::fs::canonicalize(path).map(|p| rustide_git::strip_unc(&p)).unwrap_or(path.to_path_buf());
+        // Remember where we were, so Go Back can return there.
+        if !self.nav_moving {
+            if let Some(here) = self.current_location() {
+                if here.0 != path || pos.is_some_and(|p| p.line.abs_diff(here.1.line) > 10) {
+                    if self.nav_back.last() != Some(&here) {
+                        self.nav_back.push(here);
+                    }
+                    if self.nav_back.len() > 50 {
+                        self.nav_back.remove(0);
+                    }
+                    self.nav_fwd.clear();
+                }
+            }
+        }
         let id = match self.find_doc_by_path(&path) {
             Some(id) => id,
             None => {
