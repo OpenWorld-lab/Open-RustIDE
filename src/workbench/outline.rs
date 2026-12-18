@@ -23,13 +23,14 @@ impl Kind {
         }
     }
 
-    pub fn glyph(self) -> &'static str {
+    pub fn icon(self) -> super::icons::Icon {
+        use super::icons::Icon;
         match self {
-            Kind::Function => "ƒ",
-            Kind::Type => "◆",
-            Kind::Module => "{}",
-            Kind::Constant => "●",
-            Kind::Heading => "#",
+            Kind::Function => Icon::SymFunction,
+            Kind::Type => Icon::SymType,
+            Kind::Module => Icon::SymModule,
+            Kind::Constant => Icon::SymConstant,
+            Kind::Heading => Icon::SymHeading,
         }
     }
 

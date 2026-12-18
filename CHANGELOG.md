@@ -24,6 +24,7 @@
 - Voltar e Avançar entre os lugares visitados: setas na barra de título, menu Ir e Alt+← / Alt+→.
 - Tema escuro em cinzas neutros, com cores de sintaxe mais legíveis.
 - Explorador ganhou **Estrutura** (funções, tipos e blocos do arquivo, com o item onde está o cursor destacado; vem do servidor de linguagem ou, sem ele, de uma leitura própria para Rust, JS/TS, Python, Go e Markdown) e **Linha do tempo** (commits que mexeram no arquivo, com `há 3 dias`).
+- Ícones novos: os da interface vêm do Lucide e os de arquivos e pastas vêm do Material Icon Theme (mais de mil tipos reconhecidos), desenhados a partir de SVG. Licenças em `assets/icons/LICENSES.md`.
 
 ## Ciclo 1 — Fundação
 

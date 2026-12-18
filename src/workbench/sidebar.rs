@@ -223,7 +223,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
                 if dirty {
                     ui.painter().circle_filled(pos2(r.min.x + 14.0, r.center().y), 3.5, pal.sidebar_fg);
                 }
-                icons::file_icon(ui.painter(), pos2(r.min.x + 30.0 + 1.0, r.center().y), &title, 15.0);
+                icons::file_icon(ui.painter(), pos2(r.min.x + 30.0 + 1.0, r.center().y), &title, 16.0);
                 ui.painter().text(pos2(r.min.x + 44.0, r.center().y), Align2::LEFT_CENTER, &title, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
                 if resp.clicked() {
                     wb.active_group = gi;
@@ -298,10 +298,11 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
                         ui.painter(),
                         Rect::from_center_size(pos2(x + 8.0, r.center().y), vec2(14.0, 14.0)),
                         if expanded { Icon::ChevronDown } else { Icon::ChevronRight },
-                        pal.sidebar_fg,
+                        pal.desc,
                     );
+                    icons::folder_icon(ui.painter(), pos2(x + 25.0, r.center().y), &name, expanded, 16.0);
                 } else {
-                    icons::file_icon(ui.painter(), pos2(x + 8.0, r.center().y), &name, 15.0);
+                    icons::file_icon(ui.painter(), pos2(x + 25.0, r.center().y), &name, 16.0);
                 }
                 let status = wb.scm.status_of(&path);
                 let col = match status {
@@ -314,7 +315,7 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
                 };
                 let diag = wb.problems.get(&path).map(|v| v.iter().any(|d| d.severity == rustide_lsp::Severity::Error)).unwrap_or(false);
                 let col = if diag { pal.error } else { col };
-                ui.painter().text(pos2(x + 20.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(style::UI_FONT), col);
+                ui.painter().text(pos2(x + 38.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(style::UI_FONT), col);
                 if let Some(s) = status {
                     ui.painter().text(pos2(r.max.x - 12.0, r.center().y), Align2::RIGHT_CENTER, s.letter(), FontId::proportional(12.0), col);
                 } else if is_dir && wb.scm.folder_dirty(&path) {
@@ -450,7 +451,7 @@ fn outline_section(wb: &mut Workbench, ui: &mut egui::Ui, items: &[super::outlin
                 style::row_fill(ui.painter(), r, pal.list_hover);
             }
             let x = r.min.x + 20.0 + it.depth.min(8) as f32 * 12.0;
-            ui.painter().text(pos2(x + 6.0, r.center().y), Align2::CENTER_CENTER, it.kind.glyph(), style::semibold(11.0), it.kind.color());
+            icons::paint(ui.painter(), Rect::from_center_size(pos2(x + 6.0, r.center().y), vec2(15.0, 15.0)), it.kind.icon(), it.kind.color());
             row_text(ui, x + 18.0, r.center().y, r.max.x - 10.0, &it.name, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
             if resp.clicked() {
                 goto = Some(it.line);
@@ -666,7 +667,7 @@ fn search(wb: &mut Workbench, ui: &mut egui::Ui) {
                 pal.sidebar_fg,
             );
             let name = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            icons::file_icon(ui.painter(), pos2(r.min.x + 30.0 + 1.0, r.center().y), &name, 15.0);
+            icons::file_icon(ui.painter(), pos2(r.min.x + 30.0 + 1.0, r.center().y), &name, 16.0);
             let nr = ui.painter().text(pos2(r.min.x + 44.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
             let dir = f.path.parent().and_then(|p| p.strip_prefix(&root).ok()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
             ui.painter().text(pos2(nr.max.x + 6.0, r.center().y), Align2::LEFT_CENTER, &dir, FontId::proportional(12.0), pal.desc);
@@ -846,7 +847,7 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
                     rustide_git::Status::Deleted | rustide_git::Status::Conflict => pal.git_deleted,
                     _ => pal.git_modified,
                 };
-                icons::file_icon(ui.painter(), pos2(r.min.x + 30.0 + 1.0, r.center().y), &name, 15.0);
+                icons::file_icon(ui.painter(), pos2(r.min.x + 30.0 + 1.0, r.center().y), &name, 16.0);
                 let nr = ui.painter().text(
                     pos2(r.min.x + 44.0, r.center().y),
                     Align2::LEFT_CENTER,

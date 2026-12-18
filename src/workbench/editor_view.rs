@@ -115,7 +115,7 @@ fn tabs_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize, rect: Rect) {
         }
         // File-type icon (a dot for pages that are not files).
         if let Tab::Doc(_) = tab {
-            icons::file_icon(ui.painter(), pos2(r.min.x + 16.0, r.center().y), &title, 15.0);
+            icons::file_icon(ui.painter(), pos2(r.min.x + 16.0, r.center().y), &title, 16.0);
         } else {
             ui.painter().circle_filled(pos2(r.min.x + 16.0, r.center().y), 3.5, color);
         }

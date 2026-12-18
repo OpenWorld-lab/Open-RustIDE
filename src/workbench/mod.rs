@@ -9,6 +9,7 @@ pub mod commands;
 pub mod debug;
 pub mod document;
 pub mod editor_view;
+mod file_icons_gen;
 pub mod icons;
 pub mod lsp;
 pub mod outline;

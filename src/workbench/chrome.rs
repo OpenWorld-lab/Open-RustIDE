@@ -198,8 +198,8 @@ pub fn title_bar(wb: &mut Workbench, ctx: &egui::Context) {
             }
             // Layout toggles at the right.
             for (i, (icon, cmd, tip, on)) in [
-                (Icon::Split, "workbench.action.togglePanel", "Mostrar ou esconder painel (Ctrl+J)", wb.panel_visible),
-                (Icon::Files, "workbench.action.toggleSidebarVisibility", "Mostrar ou esconder barra lateral (Ctrl+B)", wb.sidebar_visible),
+                (Icon::PanelBottom, "workbench.action.togglePanel", "Mostrar ou esconder painel (Ctrl+J)", wb.panel_visible),
+                (Icon::PanelLeft, "workbench.action.toggleSidebarVisibility", "Mostrar ou esconder barra lateral (Ctrl+B)", wb.sidebar_visible),
             ]
             .into_iter()
             .enumerate()

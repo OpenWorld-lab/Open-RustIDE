@@ -39,9 +39,169 @@ pub enum Icon {
     Collapse,
     ArrowLeft,
     ArrowRight,
+    PanelBottom,
+    PanelLeft,
+    SymFunction,
+    SymType,
+    SymModule,
+    SymConstant,
+    SymHeading,
+}
+
+/// The Lucide icon drawn for each UI icon.
+fn lucide(icon: Icon) -> Option<&'static str> {
+    Some(match icon {
+        Icon::Files => "files",
+        Icon::Search => "search",
+        Icon::Scm => "git-branch",
+        Icon::Debug => "bug-play",
+        Icon::Extensions => "blocks",
+        Icon::Gear => "settings",
+        Icon::Account => "circle-user",
+        Icon::ChevronRight => "chevron-right",
+        Icon::ChevronDown => "chevron-down",
+        Icon::Close => "x",
+        Icon::Dot => "circle-small",
+        Icon::Plus => "plus",
+        Icon::Minus => "minus",
+        Icon::Discard => "undo-2",
+        Icon::Refresh => "refresh-cw",
+        Icon::Play => "play",
+        Icon::Stop => "square",
+        Icon::StepOver => "redo-dot",
+        Icon::StepInto => "arrow-down-to-dot",
+        Icon::StepOut => "arrow-up-from-dot",
+        Icon::Pause => "pause",
+        Icon::Trash => "trash-2",
+        Icon::Split => "columns-2",
+        Icon::Check => "check",
+        Icon::Error => "circle-x",
+        Icon::Warning => "triangle-alert",
+        Icon::Info => "info",
+        Icon::Sync => "refresh-ccw",
+        Icon::Remote => "unplug",
+        Icon::Maximize => "maximize-2",
+        Icon::NewFile => "file-plus",
+        Icon::NewFolder => "folder-plus",
+        Icon::Collapse => "copy-minus",
+        Icon::ArrowLeft => "arrow-left",
+        Icon::ArrowRight => "arrow-right",
+        Icon::PanelBottom => "panel-bottom",
+        Icon::PanelLeft => "panel-left",
+        Icon::SymFunction => "square-function",
+        Icon::SymType => "box",
+        Icon::SymModule => "braces",
+        Icon::SymConstant => "variable",
+        Icon::SymHeading => "hash",
+    })
+}
+
+macro_rules! ui_icons {
+    ($($n:literal),* $(,)?) => {
+        static UI_ICONS: &[(&str, &[u8])] = &[$(($n, include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/ui/", $n, ".svg")))),*];
+    };
+}
+ui_icons!(
+    "files",
+    "search",
+    "git-branch",
+    "bug-play",
+    "blocks",
+    "settings",
+    "circle-user",
+    "chevron-right",
+    "chevron-down",
+    "x",
+    "circle-small",
+    "plus",
+    "minus",
+    "undo-2",
+    "refresh-cw",
+    "play",
+    "square",
+    "redo-dot",
+    "arrow-down-to-dot",
+    "arrow-up-from-dot",
+    "pause",
+    "trash-2",
+    "columns-2",
+    "check",
+    "circle-x",
+    "triangle-alert",
+    "info",
+    "refresh-ccw",
+    "unplug",
+    "maximize-2",
+    "file-plus",
+    "folder-plus",
+    "copy-minus",
+    "arrow-left",
+    "arrow-right",
+    "panel-bottom",
+    "panel-left",
+    "square-function",
+    "box",
+    "braces",
+    "variable",
+    "hash",
+);
+
+thread_local! {
+    /// Rasterized icons by (key, pixel size). Textures are white for UI icons and tinted when drawn.
+    static TEXTURES: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<eframe::egui::TextureHandle>>> = Default::default();
+}
+
+/// Turns an SVG into pixels with resvg. UI icons are recolored white (tinted when drawn) and
+/// drawn with a slightly thinner stroke, which reads better at 14 to 24 px.
+fn rasterize(bytes: &[u8], px: u32, ui_icon: bool) -> Option<eframe::egui::ColorImage> {
+    let data: Vec<u8> = if ui_icon {
+        String::from_utf8_lossy(bytes).replace("currentColor", "#ffffff").replace("stroke-width=\"2\"", "stroke-width=\"1.75\"").into_bytes()
+    } else {
+        bytes.to_vec()
+    };
+    let tree = resvg::usvg::Tree::from_data(&data, &resvg::usvg::Options::default()).ok()?;
+    let mut pm = resvg::tiny_skia::Pixmap::new(px, px)?;
+    let s = tree.size();
+    let k = px as f32 / s.width().max(s.height());
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(k, k), &mut pm.as_mut());
+    Some(eframe::egui::ColorImage::from_rgba_premultiplied([px as usize, px as usize], pm.data()))
+}
+
+/// Draws an SVG icon centred in `rect`, rasterized once per size. False if it could not be drawn.
+fn draw_svg(p: &Painter, rect: Rect, key: &str, bytes: &[u8], tint: Color32, ui_icon: bool) -> bool {
+    let ppp = p.ctx().pixels_per_point();
+    let side = rect.width().min(rect.height());
+    let px = (side * ppp).round().max(4.0) as u32;
+    let tex = TEXTURES.with(|t| {
+        t.borrow_mut()
+            .entry((key.to_string(), px))
+            .or_insert_with(|| {
+                rasterize(bytes, px, ui_icon).map(|img| p.ctx().load_texture(format!("icon-{key}-{px}"), img, eframe::egui::TextureOptions::LINEAR))
+            })
+            .clone()
+    });
+    let Some(tex) = tex else { return false };
+    let s = px as f32 / ppp;
+    // Snap to whole pixels so thin strokes stay sharp.
+    let min = pos2((rect.center().x - s / 2.0) * ppp, (rect.center().y - s / 2.0) * ppp);
+    let min = pos2(min.x.round() / ppp, min.y.round() / ppp);
+    p.image(tex.id(), Rect::from_min_size(min, vec2(s, s)), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
+    true
 }
 
 pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
+    if let Some(name) = lucide(icon) {
+        if let Some((_, bytes)) = UI_ICONS.iter().find(|(n, _)| *n == name) {
+            if draw_svg(p, rect, name, bytes, color, true) {
+                return;
+            }
+        }
+    }
+    paint_drawn(p, rect, icon, color);
+}
+
+/// Hand-drawn fallback, used only if an SVG fails to load.
+fn paint_drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let c = rect.center();
     let s = rect.width().min(rect.height());
     let u = s / 16.0;
@@ -198,6 +358,17 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(at(4.0, 4.0), at(8.0, 4.0));
             line(at(6.0, 2.0), at(6.0, 6.0));
         }
+        Icon::SymFunction | Icon::SymType | Icon::SymModule | Icon::SymConstant | Icon::SymHeading => {
+            p.rect_stroke(Rect::from_min_max(at(-5.0, -5.0), at(5.0, 5.0)), 2.0, st, eframe::egui::StrokeKind::Middle);
+        }
+        Icon::PanelBottom | Icon::PanelLeft => {
+            p.rect_stroke(Rect::from_min_max(at(-7.0, -6.0), at(7.0, 6.0)), 1.5, st, eframe::egui::StrokeKind::Middle);
+            if icon == Icon::PanelBottom {
+                line(at(-7.0, 2.0), at(7.0, 2.0));
+            } else {
+                line(at(-2.0, -6.0), at(-2.0, 6.0));
+            }
+        }
         Icon::ArrowLeft | Icon::ArrowRight => {
             let k = if icon == Icon::ArrowLeft { 1.0 } else { -1.0 };
             line(at(6.0 * k, 0.0), at(-6.0 * k, 0.0));
@@ -231,39 +402,73 @@ pub fn file_color(name: &str) -> Color32 {
     }
 }
 
-/// Paints a file icon centred on `c`, about `size` px tall: one quiet page shape for every
-/// file, tinted by language, with its own drawing only for settings, Git and image files.
-pub fn file_icon(p: &Painter, c: Pos2, name: &str, size: f32) {
+/// Name to icon lookups from the Material Icon Theme manifest (assets/icons/files/map.txt).
+struct FileIconMap {
+    ext: std::collections::HashMap<&'static str, &'static str>,
+    names: std::collections::HashMap<&'static str, &'static str>,
+    dirs: std::collections::HashMap<&'static str, &'static str>,
+    dirs_open: std::collections::HashMap<&'static str, &'static str>,
+    bytes: std::collections::HashMap<&'static str, &'static [u8]>,
+}
+
+fn file_icon_map() -> &'static FileIconMap {
+    static MAP: std::sync::OnceLock<FileIconMap> = std::sync::OnceLock::new();
+    MAP.get_or_init(|| {
+        let src: &'static str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/files/map.txt"));
+        let mut m = FileIconMap {
+            ext: Default::default(),
+            names: Default::default(),
+            dirs: Default::default(),
+            dirs_open: Default::default(),
+            bytes: super::file_icons_gen::FILE_ICONS.iter().copied().collect(),
+        };
+        for l in src.lines() {
+            let mut it = l.splitn(3, ' ');
+            let (Some(k), Some(key), Some(icon)) = (it.next(), it.next(), it.next()) else { continue };
+            match k {
+                "e" => m.ext.insert(key, icon),
+                "n" => m.names.insert(key, icon),
+                "d" => m.dirs.insert(key, icon),
+                "o" => m.dirs_open.insert(key, icon),
+                _ => None,
+            };
+        }
+        m
+    })
+}
+
+/// The Material icon for a file name: exact names first, then the longest known extension.
+pub fn file_icon_name(name: &str) -> &'static str {
+    let m = file_icon_map();
     let lower = name.to_lowercase();
-    let ext = lower.rsplit('.').next().unwrap_or("");
-    // Muted: half-way between the language color and grey, so a long list stays calm.
-    let base = file_color(name);
-    let grey = Color32::from_rgb(0x9a, 0x9a, 0x9a);
-    let col = Color32::from_rgb(
-        ((base.r() as u16 + grey.r() as u16) / 2) as u8,
-        ((base.g() as u16 + grey.g() as u16) / 2) as u8,
-        ((base.b() as u16 + grey.b() as u16) / 2) as u8,
-    );
-    let box_ = Rect::from_center_size(c, vec2(size, size));
-    if lower.starts_with(".git") {
-        return paint(p, box_.shrink(1.0), Icon::Scm, grey);
+    if let Some(i) = m.names.get(lower.as_str()) {
+        return i;
     }
-    if matches!(ext, "toml" | "lock" | "ini" | "cfg" | "conf" | "yaml" | "yml" | "env") {
-        return paint(p, box_.shrink(1.0), Icon::Gear, grey);
+    for (i, _) in lower.match_indices('.') {
+        if let Some(icon) = m.ext.get(&lower[i + 1..]) {
+            return icon;
+        }
     }
-    let u = size / 16.0;
-    let st = Stroke::new((1.2 * u).max(1.0), col);
-    let at = |x: f32, y: f32| pos2(c.x + x * u, c.y + y * u);
-    // Page with a folded top-right corner.
-    let outline = vec![at(-5.0, -7.0), at(2.0, -7.0), at(5.5, -3.5), at(5.5, 7.0), at(-5.0, 7.0), at(-5.0, -7.0)];
-    p.add(Shape::line(outline, st));
-    p.add(Shape::line(vec![at(2.0, -7.0), at(2.0, -3.5), at(5.5, -3.5)], st));
-    if matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "ico" | "webp" | "bmp" | "svg") {
-        // A small mountain for images.
-        p.add(Shape::line(vec![at(-3.0, 4.5), at(-0.5, 1.5), at(1.0, 3.0), at(2.0, 2.0), at(3.5, 4.5)], st));
-    } else {
-        // Two text lines, shorter one last.
-        p.line_segment([at(-2.5, 0.5), at(3.0, 0.5)], st);
-        p.line_segment([at(-2.5, 3.5), at(1.0, 3.5)], st);
+    "file"
+}
+
+/// Paints a file's icon centred on `c`, `size` px square.
+pub fn file_icon(p: &Painter, c: Pos2, name: &str, size: f32) {
+    let icon = file_icon_name(name);
+    let m = file_icon_map();
+    let rect = Rect::from_center_size(c, vec2(size, size));
+    let bytes = m.bytes.get(icon).or_else(|| m.bytes.get("file"));
+    if !bytes.map(|b| draw_svg(p, rect, icon, b, Color32::WHITE, false)).unwrap_or(false) {
+        p.circle_filled(c, 3.5, file_color(name));
+    }
+}
+
+/// Paints a folder's icon (open or closed) centred on `c`.
+pub fn folder_icon(p: &Painter, c: Pos2, name: &str, open: bool, size: f32) {
+    let m = file_icon_map();
+    let lower = name.to_lowercase();
+    let icon = if open { m.dirs_open.get(lower.as_str()).copied().unwrap_or("folder-open") } else { m.dirs.get(lower.as_str()).copied().unwrap_or("folder") };
+    if let Some(b) = m.bytes.get(icon) {
+        draw_svg(p, Rect::from_center_size(c, vec2(size, size)), icon, b, Color32::WHITE, false);
     }
 }
