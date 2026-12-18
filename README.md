@@ -46,6 +46,7 @@ Um workspace Rust em que só o crate raiz conhece a interface. Todo o resto é t
 | `rustide-git` | git |
 | `rustide-terminal` | terminal |
 | `rustide-extensions` | temas e manifestos de extensão |
+| `extension-host/` | processo em Node.js que roda o código das extensões |
 | `rustide-syntax` | destaque de sintaxe incremental |
 | `rustide-protocol-tests` | servidores de teste e testes de ponta a ponta dos protocolos |
 | `open-rustide` (raiz) | a interface |

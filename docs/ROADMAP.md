@@ -35,6 +35,11 @@ O trabalho anda em ciclos curtos: inspecionar, entender, achar o problema, plane
 
 - Gramáticas TextMate (com `fancy-regex` ou Oniguruma) e tree-sitter atrás da interface `Tokenizer`.
 
-## Decisão em aberto — extensões
+## Extensões — próximos passos
 
-Rodar extensões existentes exige um runtime de JavaScript, e o projeto é todo em Rust. As opções são: (a) um host de extensões em JavaScript embutido (por exemplo um motor JS escrito em Rust), (b) extensões nativas próprias (Rust/WASM) mais o que já é declarativo (temas, linguagens, snippets), ou (c) os dois. Precisa de decisão antes de começar.
+O código das extensões já roda em Node.js, num processo separado (`extension-host/host.js`). A API coberta hoje: comandos, mensagens, barra de status, canais de saída, configurações, escolhas rápidas, caixa de texto e área de transferência. Falta:
+
+- Documentos e editores (`workspace.textDocuments`, `window.activeTextEditor`, edições) sincronizados com o editor.
+- Provedores de linguagem registrados por extensões (conclusão, hover, definição, formatação) ligados ao mesmo fluxo do LSP.
+- Webviews, árvores de visualização próprias e controle de versão de extensões.
+- Instalar extensões a partir de um arquivo `.vsix` ou de um registro aberto.

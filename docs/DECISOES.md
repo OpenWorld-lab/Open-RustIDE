@@ -40,7 +40,7 @@ Segue o [Open-Build](https://github.com/OpenWorld-lab/Open-Build): temas padrão
 - **Buffer de texto:** piece table com índice de quebras de linha por buffer. As peças ficam num vetor, com o índice de início de linhas refeito sob demanda e compactação acima de 8 192 peças. É simples e rápido para arquivos comuns; a troca por uma árvore balanceada está no roteiro e só entra com benchmark mostrando o ganho.
 - **Destaque de sintaxe:** analisadores incrementais próprios que emitem escopos TextMate, então qualquer tema TextMate colore o código. Gramáticas TextMate e tree-sitter entram atrás da mesma interface.
 - **Observador de arquivos:** compara datas de modificação a cada 1,5 s. Simples e igual em todo sistema; um observador nativo entra se as medições pedirem.
-- **Extensões:** manifestos, temas e configurações de linguagem já são lidos. Rodar o código de extensões é uma decisão em aberto, porque exigiria um runtime de JavaScript (veja o roteiro).
+- **Extensões:** manifestos, temas e configurações de linguagem são lidos em Rust. O código das extensões roda em Node.js, num processo separado, porque a API delas é JavaScript; escrever um motor JS próprio não valeria o custo. O núcleo continua em Rust, e sem Node o editor funciona igual, só sem essas extensões. Por segurança, só rodam por padrão as extensões instaladas no Open RustIDE (`extensions.runCode`).
 
 ## Testes
 
