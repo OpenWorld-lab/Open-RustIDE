@@ -192,6 +192,15 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
         });
         return;
     }
+    // Outline and Timeline sit at the bottom; reserve their room before the tree takes the rest.
+    let outline = if wb.explorer_outline { wb.outline_items() } else { Vec::new() };
+    let timeline = if wb.explorer_timeline { wb.timeline_commits() } else { Vec::new() };
+    let row_h = style::LIST_ROW_HEIGHT;
+    let cap = (ui.available_height() * 0.28).max(110.0);
+    let body_h = |n: usize, open: bool| if open { (n.max(1) as f32 * row_h + 8.0).min(cap) } else { 0.0 };
+    let outline_h = body_h(outline.len(), wb.explorer_outline);
+    let timeline_h = body_h(timeline.len(), wb.explorer_timeline);
+    let reserve = 2.0 * style::PANE_HEADER_HEIGHT + outline_h + timeline_h + 4.0;
     // Open editors.
     let mut open_editors = wb.explorer_open_editors;
     section(ui, &pal, "EDITORES ABERTOS", &mut open_editors);
@@ -258,135 +267,262 @@ fn explorer(wb: &mut Workbench, ui: &mut egui::Ui) {
     let rows: Vec<(usize, PathBuf, String, bool, bool)> =
         wb.tree.as_ref().unwrap().visible().into_iter().map(|(d, n)| (d, n.path.clone(), n.name.clone(), n.is_dir, n.expanded)).collect();
     let mut toggle: Option<PathBuf> = None;
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(ui, style::LIST_ROW_HEIGHT, rows.len(), |ui, range| {
-        for (depth, path, name, is_dir, expanded) in rows[range].iter().cloned() {
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
-            let selected = wb.explorer_selected.as_deref() == Some(path.as_path());
-            let active_file = wb.active_doc_id().and_then(|id| wb.docs.get(&id)).and_then(|d| d.path.as_deref()) == Some(path.as_path());
-            if selected || active_file {
-                style::row_fill(ui.painter(), r, pal.list_active);
-                if selected && wb.focus == Focus::Other {
-                    ui.painter().rect_stroke(r.shrink(0.5), 0.0, Stroke::new(1.0_f32, pal.focus), egui::StrokeKind::Inside);
+    let tree_h = (ui.available_height() - reserve).max(row_h * 3.0);
+    egui::ScrollArea::vertical().id_salt("tree").max_height(tree_h).auto_shrink([false, false]).show_rows(
+        ui,
+        style::LIST_ROW_HEIGHT,
+        rows.len(),
+        |ui, range| {
+            for (depth, path, name, is_dir, expanded) in rows[range].iter().cloned() {
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
+                let selected = wb.explorer_selected.as_deref() == Some(path.as_path());
+                let active_file = wb.active_doc_id().and_then(|id| wb.docs.get(&id)).and_then(|d| d.path.as_deref()) == Some(path.as_path());
+                if selected || active_file {
+                    style::row_fill(ui.painter(), r, pal.list_active);
+                    if selected && wb.focus == Focus::Other {
+                        ui.painter().rect_stroke(r.shrink(0.5), 0.0, Stroke::new(1.0_f32, pal.focus), egui::StrokeKind::Inside);
+                    }
+                } else if resp.hovered() {
+                    style::row_fill(ui.painter(), r, pal.list_hover);
                 }
-            } else if resp.hovered() {
-                style::row_fill(ui.painter(), r, pal.list_hover);
-            }
-            let x = r.min.x + 8.0 + depth as f32 * 12.0;
-            // Indent guides.
-            for d in 0..depth {
-                // A thin guide under each ancestor's chevron, always on, brighter while hovering the tree.
-                let gx = (r.min.x + 8.0 + d as f32 * 12.0 + 8.0).round() + 0.5;
-                let strong = ui.rect_contains_pointer(ui.max_rect());
-                ui.painter().vline(gx, r.y_range(), Stroke::new(1.0_f32, pal.indent_guide.gamma_multiply(if strong { 1.0 } else { 0.55 })));
-            }
-            if is_dir {
-                icons::paint(
-                    ui.painter(),
-                    Rect::from_center_size(pos2(x + 8.0, r.center().y), vec2(14.0, 14.0)),
-                    if expanded { Icon::ChevronDown } else { Icon::ChevronRight },
-                    pal.sidebar_fg,
-                );
-            } else {
-                icons::file_icon(ui.painter(), pos2(x + 8.0, r.center().y), &name, 15.0);
-            }
-            let status = wb.scm.status_of(&path);
-            let col = match status {
-                Some(rustide_git::Status::Modified) | Some(rustide_git::Status::Renamed) | Some(rustide_git::Status::TypeChanged) => pal.git_modified,
-                Some(rustide_git::Status::Untracked) => pal.git_untracked,
-                Some(rustide_git::Status::Added) => pal.git_added,
-                Some(rustide_git::Status::Deleted) | Some(rustide_git::Status::Conflict) => pal.git_deleted,
-                _ if is_dir && wb.scm.folder_dirty(&path) => pal.git_modified.gamma_multiply(0.85),
-                _ => pal.sidebar_fg,
-            };
-            let diag = wb.problems.get(&path).map(|v| v.iter().any(|d| d.severity == rustide_lsp::Severity::Error)).unwrap_or(false);
-            let col = if diag { pal.error } else { col };
-            ui.painter().text(pos2(x + 20.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(style::UI_FONT), col);
-            if let Some(s) = status {
-                ui.painter().text(pos2(r.max.x - 12.0, r.center().y), Align2::RIGHT_CENTER, s.letter(), FontId::proportional(12.0), col);
-            } else if is_dir && wb.scm.folder_dirty(&path) {
-                ui.painter().circle_filled(pos2(r.max.x - 14.0, r.center().y), 3.0, col);
-            }
-            if resp.clicked() {
-                wb.explorer_selected = Some(path.clone());
-                wb.focus = Focus::Other;
+                let x = r.min.x + 8.0 + depth as f32 * 12.0;
+                // Indent guides.
+                for d in 0..depth {
+                    // A thin guide under each ancestor's chevron, always on, brighter while hovering the tree.
+                    let gx = (r.min.x + 8.0 + d as f32 * 12.0 + 8.0).round() + 0.5;
+                    let strong = ui.rect_contains_pointer(ui.max_rect());
+                    ui.painter().vline(gx, r.y_range(), Stroke::new(1.0_f32, pal.indent_guide.gamma_multiply(if strong { 1.0 } else { 0.55 })));
+                }
                 if is_dir {
-                    toggle = Some(path.clone());
+                    icons::paint(
+                        ui.painter(),
+                        Rect::from_center_size(pos2(x + 8.0, r.center().y), vec2(14.0, 14.0)),
+                        if expanded { Icon::ChevronDown } else { Icon::ChevronRight },
+                        pal.sidebar_fg,
+                    );
                 } else {
-                    wb.actions.push(Action::Open { path: path.clone(), pos: None, preview: true });
+                    icons::file_icon(ui.painter(), pos2(x + 8.0, r.center().y), &name, 15.0);
                 }
+                let status = wb.scm.status_of(&path);
+                let col = match status {
+                    Some(rustide_git::Status::Modified) | Some(rustide_git::Status::Renamed) | Some(rustide_git::Status::TypeChanged) => pal.git_modified,
+                    Some(rustide_git::Status::Untracked) => pal.git_untracked,
+                    Some(rustide_git::Status::Added) => pal.git_added,
+                    Some(rustide_git::Status::Deleted) | Some(rustide_git::Status::Conflict) => pal.git_deleted,
+                    _ if is_dir && wb.scm.folder_dirty(&path) => pal.git_modified.gamma_multiply(0.85),
+                    _ => pal.sidebar_fg,
+                };
+                let diag = wb.problems.get(&path).map(|v| v.iter().any(|d| d.severity == rustide_lsp::Severity::Error)).unwrap_or(false);
+                let col = if diag { pal.error } else { col };
+                ui.painter().text(pos2(x + 20.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::proportional(style::UI_FONT), col);
+                if let Some(s) = status {
+                    ui.painter().text(pos2(r.max.x - 12.0, r.center().y), Align2::RIGHT_CENTER, s.letter(), FontId::proportional(12.0), col);
+                } else if is_dir && wb.scm.folder_dirty(&path) {
+                    ui.painter().circle_filled(pos2(r.max.x - 14.0, r.center().y), 3.0, col);
+                }
+                if resp.clicked() {
+                    wb.explorer_selected = Some(path.clone());
+                    wb.focus = Focus::Other;
+                    if is_dir {
+                        toggle = Some(path.clone());
+                    } else {
+                        wb.actions.push(Action::Open { path: path.clone(), pos: None, preview: true });
+                    }
+                }
+                if resp.double_clicked() && !is_dir {
+                    wb.actions.push(Action::Run("workbench.action.keepEditor".into(), None));
+                }
+                resp.context_menu(|ui| {
+                    let target = if is_dir { path.clone() } else { path.parent().map(|p| p.to_path_buf()).unwrap_or_default() };
+                    if ui.button("Novo arquivo...").clicked() {
+                        wb.dialog =
+                            Some(Dialog::Input { title: "Novo arquivo".into(), value: String::new(), action: "newFile".into(), target: target.clone() });
+                        ui.close_menu();
+                    }
+                    if ui.button("Nova pasta...").clicked() {
+                        wb.dialog =
+                            Some(Dialog::Input { title: "Nova pasta".into(), value: String::new(), action: "newFolder".into(), target: target.clone() });
+                        ui.close_menu();
+                    }
+                    if ui.button("Mostrar na pasta do sistema").clicked() {
+                        super::commands::reveal_in_os(&path);
+                        ui.close_menu();
+                    }
+                    if ui.button("Abrir no terminal").clicked() {
+                        wb.actions.push(Action::Run("workbench.action.terminal.new".into(), Some(serde_json::json!({"cwd": target}))));
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Localizar na pasta...").clicked() {
+                        let rel =
+                            wb.folder.as_ref().and_then(|f| target.strip_prefix(f).ok()).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+                        wb.search.query.include = if rel.is_empty() { String::new() } else { format!("{rel}/**") };
+                        wb.search.show_details = true;
+                        wb.view = View::Search;
+                        wb.search.focus_request = true;
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Copiar caminho").clicked() {
+                        ui.ctx().copy_text(path.to_string_lossy().into_owned());
+                        ui.close_menu();
+                    }
+                    if ui.button("Copiar caminho relativo").clicked() {
+                        let rel = wb.folder.as_ref().and_then(|f| path.strip_prefix(f).ok()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                        ui.ctx().copy_text(rel);
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Renomear...").clicked() {
+                        wb.dialog = Some(Dialog::Input { title: "Renomear".into(), value: name.clone(), action: "rename".into(), target: path.clone() });
+                        ui.close_menu();
+                    }
+                    if ui.button("Apagar").clicked() {
+                        wb.dialog = Some(Dialog::Confirm {
+                            title: format!("Apagar '{name}'?"),
+                            detail: if is_dir {
+                                "A pasta e tudo o que tem dentro serão apagados.".into()
+                            } else {
+                                "Dá para desfazer com Ctrl+Z no explorador.".into()
+                            },
+                            action: "delete".into(),
+                            target: path.clone(),
+                        });
+                        ui.close_menu();
+                    }
+                });
             }
-            if resp.double_clicked() && !is_dir {
-                wb.actions.push(Action::Run("workbench.action.keepEditor".into(), None));
-            }
-            resp.context_menu(|ui| {
-                let target = if is_dir { path.clone() } else { path.parent().map(|p| p.to_path_buf()).unwrap_or_default() };
-                if ui.button("Novo arquivo...").clicked() {
-                    wb.dialog = Some(Dialog::Input { title: "Novo arquivo".into(), value: String::new(), action: "newFile".into(), target: target.clone() });
-                    ui.close_menu();
-                }
-                if ui.button("Nova pasta...").clicked() {
-                    wb.dialog = Some(Dialog::Input { title: "Nova pasta".into(), value: String::new(), action: "newFolder".into(), target: target.clone() });
-                    ui.close_menu();
-                }
-                if ui.button("Mostrar na pasta do sistema").clicked() {
-                    super::commands::reveal_in_os(&path);
-                    ui.close_menu();
-                }
-                if ui.button("Abrir no terminal").clicked() {
-                    wb.actions.push(Action::Run("workbench.action.terminal.new".into(), Some(serde_json::json!({"cwd": target}))));
-                    ui.close_menu();
-                }
-                ui.separator();
-                if ui.button("Localizar na pasta...").clicked() {
-                    let rel = wb.folder.as_ref().and_then(|f| target.strip_prefix(f).ok()).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_default();
-                    wb.search.query.include = if rel.is_empty() { String::new() } else { format!("{rel}/**") };
-                    wb.search.show_details = true;
-                    wb.view = View::Search;
-                    wb.search.focus_request = true;
-                    ui.close_menu();
-                }
-                ui.separator();
-                if ui.button("Copiar caminho").clicked() {
-                    ui.ctx().copy_text(path.to_string_lossy().into_owned());
-                    ui.close_menu();
-                }
-                if ui.button("Copiar caminho relativo").clicked() {
-                    let rel = wb.folder.as_ref().and_then(|f| path.strip_prefix(f).ok()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-                    ui.ctx().copy_text(rel);
-                    ui.close_menu();
-                }
-                ui.separator();
-                if ui.button("Renomear...").clicked() {
-                    wb.dialog = Some(Dialog::Input { title: "Renomear".into(), value: name.clone(), action: "rename".into(), target: path.clone() });
-                    ui.close_menu();
-                }
-                if ui.button("Apagar").clicked() {
-                    wb.dialog = Some(Dialog::Confirm {
-                        title: format!("Apagar '{name}'?"),
-                        detail: if is_dir {
-                            "A pasta e tudo o que tem dentro serão apagados.".into()
-                        } else {
-                            "Dá para desfazer com Ctrl+Z no explorador.".into()
-                        },
-                        action: "delete".into(),
-                        target: path.clone(),
-                    });
-                    ui.close_menu();
-                }
-            });
-        }
-    });
+        },
+    );
     if let Some(p) = toggle {
         if let Some(t) = &mut wb.tree {
             t.toggle(&p);
         }
     }
-    // Outline (from the language server's document symbols).
-    if !wb.symbols.is_empty() && wb.symbols_doc == wb.active_doc_id() {
-        let mut o = wb.explorer_outline;
-        section(ui, &pal, "ESTRUTURA", &mut o);
-        wb.explorer_outline = o;
+    let spare = ui.available_height() - reserve;
+    if spare > 0.0 {
+        ui.add_space(spare);
     }
+    outline_section(wb, ui, &outline, outline_h);
+    timeline_section(wb, ui, &timeline, timeline_h);
+}
+
+/// A grey line of text for an empty section.
+fn empty_note(ui: &mut egui::Ui, pal: &Palette, text: &str) {
+    egui::Frame::NONE.inner_margin(egui::Margin { left: 28, right: 12, top: 4, bottom: 4 }).show(ui, |ui| {
+        ui.add(egui::Label::new(RichText::new(text).size(12.0).color(pal.desc)).wrap());
+    });
+}
+
+/// Draws `text` from `x`, cut with an ellipsis before `max_x`.
+fn row_text(ui: &egui::Ui, x: f32, y: f32, max_x: f32, text: &str, font: FontId, color: Color32) {
+    let mut job = egui::text::LayoutJob::single_section(text.to_string(), egui::TextFormat::simple(font, color));
+    job.wrap = egui::text::TextWrapping::truncate_at_width((max_x - x).max(20.0));
+    let g = ui.painter().layout_job(job);
+    ui.painter().galley(pos2(x, y - g.size().y / 2.0), g, color);
+}
+
+fn outline_section(wb: &mut Workbench, ui: &mut egui::Ui, items: &[super::outline::Item], h: f32) {
+    let pal = wb.pal.clone();
+    let mut open = wb.explorer_outline;
+    section(ui, &pal, "ESTRUTURA", &mut open);
+    wb.explorer_outline = open;
+    if !open {
+        return;
+    }
+    let Some(id) = wb.active_doc_id() else {
+        empty_note(ui, &pal, "Abra um arquivo para ver a estrutura.");
+        return;
+    };
+    if items.is_empty() {
+        empty_note(ui, &pal, "Nenhuma função ou tipo encontrado neste arquivo.");
+        return;
+    }
+    let cur = wb.docs.get(&id).map(|d| d.ed.primary().head.line).unwrap_or(0);
+    let current = items.iter().rposition(|it| it.line <= cur);
+    let mut goto: Option<usize> = None;
+    egui::ScrollArea::vertical().id_salt("outline").max_height(h).auto_shrink([false, false]).show(ui, |ui| {
+        for (k, it) in items.iter().enumerate() {
+            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::click());
+            if current == Some(k) {
+                style::row_fill(ui.painter(), r, pal.list_active);
+            } else if resp.hovered() {
+                style::row_fill(ui.painter(), r, pal.list_hover);
+            }
+            let x = r.min.x + 20.0 + it.depth.min(8) as f32 * 12.0;
+            ui.painter().text(pos2(x + 6.0, r.center().y), Align2::CENTER_CENTER, it.kind.glyph(), style::semibold(11.0), it.kind.color());
+            row_text(ui, x + 18.0, r.center().y, r.max.x - 10.0, &it.name, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
+            if resp.clicked() {
+                goto = Some(it.line);
+            }
+            resp.on_hover_text(format!("Linha {}", it.line + 1));
+        }
+    });
+    if let Some(line) = goto {
+        if let Some(d) = wb.docs.get_mut(&id) {
+            d.goto(Position::new(line, 0));
+        }
+        wb.focus = Focus::Editor;
+        wb.editor_focus_request = true;
+    }
+}
+
+/// "há 3 dias" from a Unix time.
+fn relative_time(unix: i64) -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(unix);
+    let s = (now - unix).max(0);
+    let plural = |n: i64, one: &str, many: &str| format!("há {n} {}", if n == 1 { one } else { many });
+    match s {
+        0..=59 => "agora".into(),
+        60..=3599 => plural(s / 60, "minuto", "minutos"),
+        3600..=86_399 => plural(s / 3600, "hora", "horas"),
+        86_400..=2_591_999 => plural(s / 86_400, "dia", "dias"),
+        2_592_000..=31_535_999 => plural(s / 2_592_000, "mês", "meses"),
+        _ => plural(s / 31_536_000, "ano", "anos"),
+    }
+}
+
+fn timeline_section(wb: &mut Workbench, ui: &mut egui::Ui, commits: &[rustide_git::Commit], h: f32) {
+    let pal = wb.pal.clone();
+    let mut open = wb.explorer_timeline;
+    section(ui, &pal, "LINHA DO TEMPO", &mut open);
+    wb.explorer_timeline = open;
+    if !open {
+        return;
+    }
+    if wb.current_location().is_none() {
+        empty_note(ui, &pal, "Abra um arquivo para ver os commits dele.");
+        return;
+    }
+    if commits.is_empty() {
+        empty_note(ui, &pal, "Este arquivo ainda não tem commits no Git.");
+        return;
+    }
+    egui::ScrollArea::vertical().id_salt("timeline").max_height(h).auto_shrink([false, false]).show(ui, |ui| {
+        let n = commits.len();
+        for (i, c) in commits.iter().enumerate() {
+            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), style::LIST_ROW_HEIGHT), Sense::hover());
+            if resp.hovered() {
+                style::row_fill(ui.painter(), r, pal.list_hover);
+            }
+            // A thin line through dots: newest on top.
+            let x = r.min.x + 24.0;
+            let st = Stroke::new(1.5_f32, pal.desc.gamma_multiply(0.6));
+            if i > 0 {
+                ui.painter().vline(x, r.min.y..=r.center().y - 4.0, st);
+            }
+            if i + 1 < n {
+                ui.painter().vline(x, r.center().y + 4.0..=r.max.y, st);
+            }
+            ui.painter().circle_stroke(pos2(x, r.center().y), 3.5, Stroke::new(1.5_f32, if i == 0 { pal.accent } else { pal.desc }));
+            let when = c.date.parse::<i64>().map(relative_time).unwrap_or_else(|_| c.date.clone());
+            let wg = ui.painter().layout_no_wrap(when.clone(), FontId::proportional(11.5), pal.desc);
+            let wx = r.max.x - 10.0 - wg.size().x;
+            ui.painter().galley(pos2(wx, r.center().y - wg.size().y / 2.0), wg, pal.desc);
+            row_text(ui, x + 12.0, r.center().y, wx - 8.0, &c.message, FontId::proportional(style::UI_FONT), pal.sidebar_fg);
+            resp.on_hover_text(format!("{}\n{} · {} · {}", c.message, c.author, when, c.hash));
+        }
+    });
 }
 
 pub fn primary_button(ui: &mut egui::Ui, pal: &Palette, text: &str) -> bool {

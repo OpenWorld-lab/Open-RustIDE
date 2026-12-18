@@ -22,7 +22,10 @@
 - Editor: cores por nível nos pares de colchetes (`editor.bracketPairColorization.enabled`), guias de indentação que atravessam linhas em branco e guia ativa realçada.
 - Rolagem fixa: ao rolar, as linhas de abertura dos blocos em que você está ficam presas no topo e levam até elas com um clique (`editor.stickyScroll.enabled`).
 - Voltar e Avançar entre os lugares visitados: setas na barra de título, menu Ir e Alt+← / Alt+→.
-- Tema escuro em cinzas neutros, com cores de sintaxe mais legíveis.## Ciclo 1 — Fundação
+- Tema escuro em cinzas neutros, com cores de sintaxe mais legíveis.
+- Explorador ganhou **Estrutura** (funções, tipos e blocos do arquivo, com o item onde está o cursor destacado; vem do servidor de linguagem ou, sem ele, de uma leitura própria para Rust, JS/TS, Python, Go e Markdown) e **Linha do tempo** (commits que mexeram no arquivo, com `há 3 dias`).
+
+## Ciclo 1 — Fundação
 
 - O projeto agora se chama **Open RustIDE** e tem logo própria da família Open World: colchetes de código com um cursor ciano.
 - Temas padrão **Open World Escuro** e **Open World Claro**, com as cores, cantos e sombras da marca. Quem tinha escolhido os temas antigos passa para os novos automaticamente.

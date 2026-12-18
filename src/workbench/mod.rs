@@ -11,6 +11,7 @@ pub mod document;
 pub mod editor_view;
 pub mod icons;
 pub mod lsp;
+pub mod outline;
 pub mod panel;
 pub mod quick_input;
 pub mod scm;
@@ -185,6 +186,11 @@ pub struct Workbench {
     pub problems: BTreeMap<PathBuf, Vec<rustide_lsp::Diagnostic>>,
     pub explorer_open_editors: bool,
     pub explorer_outline: bool,
+    pub explorer_timeline: bool,
+    /// Built-in outline of a document: (doc id, version, items).
+    outline_cache: (u64, u64, Vec<outline::Item>),
+    /// Commits of the active file: (file, newest repo commit when read, commits).
+    timeline_cache: (Option<PathBuf>, String, Vec<rustide_git::Commit>),
     pub terminal_focus_request: bool,
     pub file_undo: Vec<rustide_files::ops::FileOp>,
 }
@@ -269,6 +275,9 @@ impl Workbench {
             problems: BTreeMap::new(),
             explorer_open_editors: true,
             explorer_outline: true,
+            explorer_timeline: false,
+            outline_cache: (0, u64::MAX, Vec::new()),
+            timeline_cache: (None, String::new(), Vec::new()),
             terminal_focus_request: false,
             file_undo: Vec::new(),
         };
@@ -325,6 +334,7 @@ impl Workbench {
             "paleta" => self.open_quick(">"),
             "configuracoes" => self.show_tab(Tab::Settings, false),
             "claro" => self.scene_theme = Some("Open World Claro".into()),
+            "editor" => self.explorer_timeline = true,
             _ => {}
         }
     }
@@ -629,6 +639,40 @@ impl Workbench {
 
     /// Opens a file in the active group (VS Code `openEditor`): reuses an open tab, else
     /// replaces the preview tab when `preview` and `workbench.editor.enablePreview` are on.
+    /// Symbols of the active editor for the Outline section: the language server's when it has
+    /// sent them for this file, otherwise a built-in scan cached per document version.
+    pub fn outline_items(&mut self) -> Vec<outline::Item> {
+        let Some(id) = self.active_doc_id() else { return Vec::new() };
+        if !self.symbols.is_empty() && self.symbols_doc == Some(id) {
+            return self
+                .symbols
+                .iter()
+                .map(|s| outline::Item { name: s.name.clone(), kind: outline::Kind::from_lsp(s.kind), line: s.range.start.0, depth: s.depth })
+                .collect();
+        }
+        let Some(d) = self.docs.get(&id) else { return Vec::new() };
+        if self.outline_cache.0 != id || self.outline_cache.1 != d.version() {
+            let lines: Vec<String> = (0..d.ed.model.line_count()).map(|i| d.ed.model.line(i)).collect();
+            let items = outline::scan(&d.language, lines.iter().map(|s| s.as_str()), d.ed.options.tab_size);
+            self.outline_cache = (id, d.version(), items);
+        }
+        self.outline_cache.2.clone()
+    }
+
+    /// Commits that touched the active file, re-read when the file or the repository's head changes.
+    pub fn timeline_commits(&mut self) -> Vec<rustide_git::Commit> {
+        let path = self.current_location().map(|l| l.0);
+        let head = self.scm.log.first().map(|c| c.hash.clone()).unwrap_or_default();
+        if self.timeline_cache.0 != path || self.timeline_cache.1 != head {
+            let commits = match (&path, self.scm.repo()) {
+                (Some(p), Some(repo)) => repo.file_log(p, 50),
+                _ => Vec::new(),
+            };
+            self.timeline_cache = (path, head, commits);
+        }
+        self.timeline_cache.2.clone()
+    }
+
     /// The active editor's file and cursor, if it is a file on disk.
     pub fn current_location(&self) -> Option<(PathBuf, Position)> {
         let d = self.docs.get(&self.active_doc_id()?)?;

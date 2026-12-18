@@ -208,15 +208,27 @@ impl Repository {
 
     pub fn log(&self, n: usize) -> Vec<Commit> {
         let count = format!("-n{n}");
-        let out = self.run(&["log", &count, "--pretty=format:%h%x1f%an%x1f%ar%x1f%s%x1e"]).unwrap_or_default();
-        out.split('\x1e')
-            .filter_map(|r| {
-                let f: Vec<&str> = r.trim().split('\x1f').collect();
-                (f.len() == 4).then(|| Commit { hash: f[0].into(), author: f[1].into(), date: f[2].into(), message: f[3].into() })
-            })
-            .collect()
+        parse_log(&self.run(&["log", &count, "--pretty=format:%h%x1f%an%x1f%ar%x1f%s%x1e"]).unwrap_or_default())
     }
 
+    /// The last `n` commits that touched `path`, following renames. `date` holds the Unix time.
+    pub fn file_log(&self, path: &Path, n: usize) -> Vec<Commit> {
+        let count = format!("-n{n}");
+        let r = self.rel(path);
+        parse_log(&self.run(&["log", &count, "--follow", "--pretty=format:%h%x1f%an%x1f%at%x1f%s%x1e", "--", &r]).unwrap_or_default())
+    }
+}
+
+fn parse_log(out: &str) -> Vec<Commit> {
+    out.split('\x1e')
+        .filter_map(|r| {
+            let f: Vec<&str> = r.trim().split('\x1f').collect();
+            (f.len() == 4).then(|| Commit { hash: f[0].into(), author: f[1].into(), date: f[2].into(), message: f[3].into() })
+        })
+        .collect()
+}
+
+impl Repository {
     pub fn branches(&self) -> Vec<String> {
         self.run(&["branch", "--format=%(refname:short)"]).map(|s| s.lines().map(String::from).collect()).unwrap_or_default()
     }
