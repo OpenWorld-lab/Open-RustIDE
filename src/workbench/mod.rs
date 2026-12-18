@@ -7,6 +7,7 @@
 pub mod chrome;
 pub mod commands;
 pub mod debug;
+pub mod diff_view;
 pub mod document;
 pub mod editor_view;
 mod file_icons_gen;
@@ -41,6 +42,7 @@ pub enum Tab {
     Keybindings,
     Welcome,
     Extension(String),
+    Diff(u64),
 }
 
 #[derive(Default)]
@@ -155,6 +157,7 @@ pub struct Workbench {
     pub hover: Option<editor_view::Hover>,
     /// Actions from the last code action request, picked by index.
     pub code_actions: Vec<rustide_lsp::CodeAction>,
+    pub diffs: std::collections::HashMap<u64, diff_view::DiffTab>,
     /// Signature help shown while typing a call: (doc, line, help).
     pub signature: Option<(u64, usize, rustide_lsp::SignatureHelp)>,
     pub hover_probe: Option<(u64, Position, Instant, egui::Pos2)>,
@@ -278,6 +281,7 @@ impl Workbench {
             nav_moving: false,
             cursor_screen: None,
             code_actions: Vec::new(),
+            diffs: std::collections::HashMap::new(),
             signature: None,
             symbols_doc: None,
             symbols_picker_pending: false,
@@ -344,6 +348,11 @@ impl Workbench {
             "configuracoes" => self.show_tab(Tab::Settings, false),
             "claro" => self.scene_theme = Some("Open World Claro".into()),
             "editor" => self.explorer_timeline = true,
+            "diff" => {
+                self.view = View::Scm;
+                let p = here.join("src").join("workbench").join("commands.rs");
+                self.actions.push(Action::Run("git.openChange".into(), Some(serde_json::json!({ "path": p.to_string_lossy() }))));
+            }
             // Waits for the language server's inlay hints before the shot (up to 3 minutes).
             "lsp" => self.shot_wait_lsp = Some(Instant::now()),
             _ => {}

@@ -28,6 +28,7 @@
 - Servidor de linguagem mais completo: **ações de código e correções rápidas** (Ctrl+.), **assinatura da função** ao digitar `(` ou `,` (Ctrl+Shift+Espaço), **dicas no código** (tipos e nomes de parâmetros; `editor.inlayHints.enabled`) e **destaque das ocorrências** do símbolo sob o cursor. Edições pedidas pelo servidor (`workspace/applyEdit`) agora são aplicadas.
 - Quando o servidor de linguagem para, aparece um aviso dizendo onde ver o motivo (e, para o rust-analyzer, como instalar).
 - Correção: o pedido de dicas mandava uma linha além do fim do arquivo e o servidor recusava.
+- **Diff lado a lado** no controle de versão: clicar num arquivo alterado mostra a versão anterior à esquerda e a atual à direita, alinhadas, com cores de sintaxe, contagem +/−, setas para a alteração anterior/próxima e `Abrir arquivo`. Arquivos preparados comparam HEAD com o índice.
 
 ## Ciclo 1 — Fundação
 

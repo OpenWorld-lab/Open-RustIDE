@@ -876,8 +876,14 @@ fn scm(wb: &mut Workbench, ui: &mut egui::Ui) {
                         btn(ui, Icon::Discard, "Descartar alterações", "git.clean");
                     }
                 }
-                if resp.clicked() && c.status != rustide_git::Status::Deleted {
-                    wb.actions.push(Action::Open { path: c.path.clone(), pos: None, preview: true });
+                // Changed files open as a diff; new and deleted ones have only one side.
+                if resp.clicked() {
+                    match c.status {
+                        rustide_git::Status::Untracked | rustide_git::Status::Added => {
+                            wb.actions.push(Action::Open { path: c.path.clone(), pos: None, preview: true })
+                        }
+                        _ => wb.actions.push(Action::Run("git.openChange".into(), Some(serde_json::json!({"path": c.path, "staged": kind == 1})))),
+                    }
                 }
                 resp.context_menu(|ui| {
                     if ui.button("Ver alterações (diff)").clicked() {

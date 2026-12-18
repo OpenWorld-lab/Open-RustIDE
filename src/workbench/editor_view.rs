@@ -64,6 +64,7 @@ pub fn group_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize) {
         Some(Tab::Keybindings) => super::settings_view::keybindings_editor(wb, ui, body),
         Some(Tab::Welcome) => super::settings_view::welcome(wb, ui, body),
         Some(Tab::Extension(ext)) => super::settings_view::extension_details(wb, ui, body, &ext),
+        Some(Tab::Diff(id)) => super::diff_view::diff_editor(wb, ui, body, id),
         None => super::settings_view::empty_group(wb, ui, body),
     }
 }
@@ -74,6 +75,7 @@ fn tab_title(wb: &Workbench, t: &Tab) -> (String, bool, Color32) {
             Some(d) => (d.title(), d.is_dirty(), icons::file_color(&d.title())),
             None => ("?".into(), false, wb.pal.desc),
         },
+        Tab::Diff(id) => (wb.diffs.get(id).map(|d| d.title.clone()).unwrap_or_default(), false, wb.pal.desc),
         Tab::Settings => ("Configurações".into(), false, wb.pal.desc),
         Tab::Keybindings => ("Atalhos de teclado".into(), false, wb.pal.desc),
         Tab::Welcome => ("Boas-vindas".into(), false, wb.pal.list_highlight),
@@ -114,7 +116,10 @@ fn tabs_ui(wb: &mut Workbench, ui: &mut egui::Ui, gi: usize, rect: Rect) {
             ui.painter().rect_filled(pill, style::RADIUS_BUTTON, pal.list_hover.gamma_multiply(0.7));
         }
         // File-type icon (a dot for pages that are not files).
-        if let Tab::Doc(_) = tab {
+        if let Tab::Diff(id) = &tab {
+            let name = wb.diffs.get(id).and_then(|d| d.path.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            icons::file_icon(ui.painter(), pos2(r.min.x + 16.0, r.center().y), &name, 16.0);
+        } else if let Tab::Doc(_) = tab {
             icons::file_icon(ui.painter(), pos2(r.min.x + 16.0, r.center().y), &title, 16.0);
         } else {
             ui.painter().circle_filled(pos2(r.min.x + 16.0, r.center().y), 3.5, color);

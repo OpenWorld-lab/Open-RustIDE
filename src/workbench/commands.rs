@@ -856,13 +856,26 @@ impl Workbench {
             }
             "git.openChange" => {
                 if let (Some(p), Some(repo)) = (path, self.scm.repo()) {
-                    let diff = repo.diff(&p, args.as_ref().map(|a| a["staged"] == true).unwrap_or(false));
-                    let id = self.new_doc(None, &diff, "UTF-8", "plaintext");
-                    if let Some(d) = self.docs.get_mut(&id) {
-                        d.untitled = format!("{} (alterações)", p.file_name().unwrap_or_default().to_string_lossy());
-                        d.ed.model.mark_saved();
-                    }
-                    self.show_tab(Tab::Doc(id), false);
+                    // Staged: HEAD against the index. Otherwise the index (or HEAD) against the file.
+                    let staged = args.as_ref().map(|a| a["staged"] == true).unwrap_or(false);
+                    let head = repo.show_head(&p).unwrap_or_default();
+                    let (old, new, left, right) = if staged {
+                        (head, repo.show_index(&p).unwrap_or_default(), "HEAD", "Preparado")
+                    } else {
+                        let base = repo.show_index(&p).unwrap_or(head);
+                        (base, std::fs::read_to_string(&p).unwrap_or_default(), "Preparado / HEAD", "Arquivo atual")
+                    };
+                    let lang = self.language_for(&p);
+                    // One diff tab per file: reopening refreshes it.
+                    let id = match self.diffs.iter().find(|(_, d)| d.path == p).map(|(k, _)| *k) {
+                        Some(k) => k,
+                        None => {
+                            self.next_doc += 1;
+                            self.next_doc - 1
+                        }
+                    };
+                    self.diffs.insert(id, super::diff_view::DiffTab::new(p.clone(), &lang, &old, &new, left, right));
+                    self.show_tab(Tab::Diff(id), false);
                 }
             }
             _ => self.status(&format!("O comando '{cmd}' não existe")),

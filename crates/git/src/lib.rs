@@ -195,6 +195,12 @@ impl Repository {
         self.run(&["show", &spec]).ok()
     }
 
+    /// The file as staged in the index (`git show :path`).
+    pub fn show_index(&self, path: &Path) -> Option<String> {
+        let spec = format!(":{}", self.rel(path));
+        self.run(&["show", &spec]).ok()
+    }
+
     pub fn diff(&self, path: &Path, staged: bool) -> String {
         let r = self.rel(path);
         let mut args = vec!["diff", "--no-color"];
