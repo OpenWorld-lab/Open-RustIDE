@@ -48,10 +48,18 @@ impl Workbench {
             return rank(items.iter().map(|i| (i.label.clone(), i.detail.clone(), i.action.clone())).collect(), &text);
         }
         if let Some(cmd) = text.strip_prefix('>') {
-            let items = super::commands::COMMANDS
+            let mut items: Vec<_> = super::commands::COMMANDS
                 .iter()
                 .map(|(id, title)| (title.to_string(), self.keybindings.label_for(id).unwrap_or_default(), Action::Run(id.to_string(), None)))
                 .collect();
+            // Commands of extensions that run code.
+            if self.ext_host.as_ref().is_some_and(|h| h.alive) {
+                for e in super::ext_host::runnable(self) {
+                    for (id, title) in &e.commands {
+                        items.push((title.clone(), e.display_name.clone(), Action::Run(id.clone(), None)));
+                    }
+                }
+            }
             return rank(items, cmd.trim());
         }
         if let Some(l) = text.strip_prefix(':') {

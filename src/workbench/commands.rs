@@ -193,6 +193,12 @@ impl Workbench {
 
     pub fn file_dialog_result(&mut self, action: &str, target: &Path, value: &str) {
         use rustide_files::ops::{apply, FileOp};
+        if let Some(id) = action.strip_prefix("extInput:") {
+            if let (Some(h), Ok(id)) = (&self.ext_host, serde_json::from_str::<Value>(id)) {
+                h.reply(&id, Value::String(value.to_string()));
+            }
+            return;
+        }
         if action == "lspRename" {
             self.lsp_request("rename", Some(value.to_string()));
             return;
@@ -716,6 +722,16 @@ impl Workbench {
                 let n: Vec<String> = self.notifications.iter().rev().take(20).map(|n| n.text.clone()).collect();
                 let items = n.into_iter().map(|t| PickItem { label: t, detail: String::new(), action: Action::Run("noop".into(), None) }).collect();
                 self.open_picker("Notificações", items);
+            }
+            "_extHost.reply" => {
+                if let (Some(h), Some(a)) = (&self.ext_host, &args) {
+                    h.reply(&a["id"], a["value"].clone());
+                }
+            }
+            other if self.is_ext_command(other) => {
+                if let Some(h) = self.ext_host.as_mut() {
+                    h.execute(other, args);
+                }
             }
             other => self.status(&format!("O comando '{other}' não existe")),
         }

@@ -113,6 +113,17 @@ impl Settings {
         self.workspace.values.get(key).or_else(|| self.user.values.get(key)).or_else(|| self.defaults.get(key)).cloned().unwrap_or(Value::Null)
     }
 
+    /// Every effective value (defaults, then user, then workspace), keyed by full name.
+    pub fn all(&self) -> Map<String, Value> {
+        let mut m = self.defaults.clone();
+        for layer in [&self.user, &self.workspace] {
+            for (k, v) in &layer.values {
+                m.insert(k.clone(), v.clone());
+            }
+        }
+        m
+    }
+
     pub fn get(&self, key: &str) -> Value {
         self.get_for(key, None)
     }

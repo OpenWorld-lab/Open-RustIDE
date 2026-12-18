@@ -32,6 +32,10 @@ pub fn state_file() -> PathBuf {
 
 /// User extensions folder (`~/.open-rustide/extensions`, like `~/.vscode/extensions`).
 pub fn extensions_dir() -> PathBuf {
+    // An isolated profile keeps its own extensions too.
+    if let Some(d) = std::env::var_os("OPEN_RUSTIDE_DATA_DIR") {
+        return PathBuf::from(d).join("extensions");
+    }
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
     home.join(".open-rustide").join("extensions")
 }

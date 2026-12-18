@@ -10,6 +10,7 @@ pub mod debug;
 pub mod diff_view;
 pub mod document;
 pub mod editor_view;
+pub mod ext_host;
 mod file_icons_gen;
 pub mod icons;
 pub mod lsp;
@@ -158,6 +159,8 @@ pub struct Workbench {
     /// Actions from the last code action request, picked by index.
     pub code_actions: Vec<rustide_lsp::CodeAction>,
     pub diffs: std::collections::HashMap<u64, diff_view::DiffTab>,
+    pub ext_host: Option<ext_host::ExtHost>,
+    pub ext_host_tried: bool,
     /// Signature help shown while typing a call: (doc, line, help).
     pub signature: Option<(u64, usize, rustide_lsp::SignatureHelp)>,
     pub hover_probe: Option<(u64, Position, Instant, egui::Pos2)>,
@@ -166,6 +169,8 @@ pub struct Workbench {
     pub screenshot: Option<PathBuf>,
     shot_wait_lsp: Option<Instant>,
     shot_wait_debug: Option<Instant>,
+    /// `extensoes` scene: when it started and whether the extension's command already ran.
+    shot_wait_ext: Option<(Instant, Option<Instant>)>,
     frame: u64,
     shot_requested: bool,
     pub font_size: f32,
@@ -259,6 +264,7 @@ impl Workbench {
             screenshot,
             shot_wait_lsp: None,
             shot_wait_debug: None,
+            shot_wait_ext: None,
             frame: 0,
             shot_requested: false,
             font_size: 14.0,
@@ -284,6 +290,8 @@ impl Workbench {
             cursor_screen: None,
             code_actions: Vec::new(),
             diffs: std::collections::HashMap::new(),
+            ext_host: None,
+            ext_host_tried: false,
             signature: None,
             symbols_doc: None,
             symbols_picker_pending: false,
@@ -375,6 +383,14 @@ impl Workbench {
             }
             // Waits for the language server's inlay hints before the shot (up to 3 minutes).
             "lsp" => self.shot_wait_lsp = Some(Instant::now()),
+            // Waits for an extension to register a command, runs it, and shows its output.
+            "extensoes" => {
+                self.panel_visible = true;
+                self.panel_view = PanelView::Output;
+                self.output_channel = "Extensões".into();
+                self.panel_height = 190.0;
+                self.shot_wait_ext = Some((Instant::now(), None));
+            }
             _ => {}
         }
     }
@@ -1134,6 +1150,7 @@ impl Workbench {
         }
         // Language servers.
         self.lsp_tick();
+        self.ext_host_tick();
         // Debugger.
         let dbg_events = self.debug.poll();
         for e in dbg_events {
@@ -1294,6 +1311,9 @@ impl eframe::App for Workbench {
         if ctx.input(|i| i.viewport().close_requested()) {
             self.save_session();
             self.lsp.shutdown_all();
+            if let Some(h) = self.ext_host.as_mut() {
+                h.shutdown();
+            }
         }
 
         // Cursor blink and background polling.
@@ -1319,7 +1339,20 @@ impl Workbench {
             !has && t.elapsed() < Duration::from_secs(180)
         });
         let debug_pending = self.shot_wait_debug.map(|t| !(self.debug.stopped() && !self.debug.variables.is_empty()) && t.elapsed() < Duration::from_secs(60));
-        if self.frame >= 120 && !self.shot_requested && lsp_pending != Some(true) && debug_pending != Some(true) {
+        let mut ext_pending = None;
+        if let Some((start, ran)) = self.shot_wait_ext {
+            let first = self.ext_host.as_ref().and_then(|h| h.registered.iter().min().cloned());
+            ext_pending = Some(match (first, ran) {
+                (Some(cmd), None) => {
+                    self.actions.push(Action::Run(cmd, None));
+                    self.shot_wait_ext = Some((start, Some(Instant::now())));
+                    true
+                }
+                (_, Some(t)) => t.elapsed() < Duration::from_millis(1500),
+                (None, None) => start.elapsed() < Duration::from_secs(30),
+            });
+        }
+        if self.frame >= 120 && !self.shot_requested && lsp_pending != Some(true) && debug_pending != Some(true) && ext_pending != Some(true) {
             self.shot_requested = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }

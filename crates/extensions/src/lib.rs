@@ -45,6 +45,8 @@ pub struct Extension {
     pub snippets: usize,
     pub settings: usize,
     pub has_code: bool,
+    /// Entry file of the extension's code (`main`), resolved inside its folder.
+    pub main: Option<PathBuf>,
     pub activation_events: Vec<String>,
 }
 
@@ -146,6 +148,14 @@ pub fn read_manifest(dir: &Path, builtin: bool) -> Option<Extension> {
         snippets: c["snippets"].as_array().map(|a| a.len()).unwrap_or(0),
         settings,
         has_code: v.get("main").is_some() || v.get("browser").is_some(),
+        main: v["main"].as_str().map(|m| {
+            let p = dir.join(m);
+            if p.extension().is_none() && !p.exists() {
+                p.with_extension("js")
+            } else {
+                p
+            }
+        }),
         activation_events: v["activationEvents"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
     })
 }

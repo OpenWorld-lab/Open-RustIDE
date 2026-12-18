@@ -361,6 +361,11 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
             if wb.debug.active() {
                 item(ui, &mut x, false, "▶ Depurando".into(), "", Some("workbench.view.debug"));
             }
+            // Items extensions put on the left.
+            let ext_items = wb.ext_host.as_ref().map(|h| h.status_items.clone()).unwrap_or_default();
+            for s in ext_items.iter().filter(|s| !s.right) {
+                item(ui, &mut x, false, s.text.clone(), &s.tooltip, s.command.as_deref());
+            }
             if let Some((m, t)) = &wb.status_message {
                 if t.elapsed() < Duration::from_secs(5) {
                     let m = m.clone();
@@ -389,6 +394,9 @@ pub fn status_bar(wb: &mut Workbench, ctx: &egui::Context) {
                         selected,
                     )
                 };
+                for s in ext_items.iter().filter(|s| s.right) {
+                    item(ui, &mut rx, true, s.text.clone(), &s.tooltip, s.command.as_deref());
+                }
                 if let Some(s) = wb.lsp.status_for(&lang) {
                     item(ui, &mut rx, true, format!("{{}} {s}"), "Servidor de linguagem", Some("workbench.action.output.toggleOutput"));
                 }
@@ -537,7 +545,7 @@ pub fn notifications(wb: &mut Workbench, ctx: &egui::Context) {
         .filter(|(_, n)| n.at.elapsed() < Duration::from_secs(if matches!(n.severity, Severity::Error) { 12 } else { 6 }))
         .map(|(i, _)| i)
         .collect();
-    if live.is_empty() || wb.screenshot.is_some() {
+    if live.is_empty() || (wb.screenshot.is_some() && wb.shot_wait_ext.is_none()) {
         return;
     }
     let screen = ctx.screen_rect();

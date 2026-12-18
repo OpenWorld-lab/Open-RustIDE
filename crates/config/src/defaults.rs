@@ -97,6 +97,12 @@ pub fn registry() -> Vec<SettingDef> {
             "cpp": ["clangd"],
             "json": ["vscode-json-language-server", "--stdio"]
         }, "Comando do servidor de cada linguagem."),
+        s!(
+            "extensions.runCode",
+            "own",
+            "Quais extensões podem rodar código (precisa do Node.js): só as instaladas no Open RustIDE, todas (inclusive as da pasta do VS Code) ou nenhuma.",
+            ["own", "all", "off"]
+        ),
         s!("debug.adapters", {
             "lldb": ["lldb-dap"],
             "cppdbg": ["OpenDebugAD7"],
