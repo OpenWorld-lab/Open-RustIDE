@@ -28,6 +28,12 @@ pub struct Document {
     pub seen_version: u64,
     /// Bracket nesting depth at the start of each line, for the version it was computed at.
     pub bracket_depths: (u64, Vec<u32>),
+    /// Inlay hints from the language server as (line, char column, label with its padding).
+    pub inlay: Vec<(usize, usize, String)>,
+    /// Version the last inlay hint request was sent for.
+    pub inlay_asked: u64,
+    /// Occurrences of the symbol under the cursor: (version, cursor, char ranges).
+    pub highlights: (u64, Position, Vec<(Position, Position)>),
 }
 
 pub fn mtime(p: &Path) -> Option<SystemTime> {
@@ -85,6 +91,9 @@ impl Document {
             tokens: TokenCache::new(language),
             scroll: Vec2::ZERO,
             bracket_depths: (u64::MAX, Vec::new()),
+            inlay: Vec::new(),
+            inlay_asked: u64::MAX,
+            highlights: (u64::MAX, Position::new(usize::MAX, 0), Vec::new()),
             diagnostics: Vec::new(),
             hunks: Vec::new(),
             head_text: None,
@@ -157,6 +166,32 @@ impl Document {
                 self.last_edit = Some(Instant::now());
             }
         }
+    }
+
+    /// Columns taken by inlay hints on `line` before char column `col`; `inclusive` also
+    /// counts hints sitting exactly at `col` (text is drawn after them, the cursor before).
+    pub fn hint_shift(&self, line: usize, col: usize, inclusive: bool) -> usize {
+        self.inlay.iter().filter(|h| h.0 == line && (h.1 < col || (inclusive && h.1 == col))).map(|h| h.2.chars().count()).sum()
+    }
+
+    /// Visual column of the cursor at `col`, hints included.
+    pub fn cursor_vcol(&self, line: usize, text: &str, col: usize) -> usize {
+        self.ed.visual_col(text, col) + self.hint_shift(line, col, false)
+    }
+
+    /// Char column for a click at visual column `v`, skipping over hints.
+    pub fn col_at_vcol(&self, line: usize, text: &str, v: f32) -> usize {
+        if !self.inlay.iter().any(|h| h.0 == line) {
+            return self.ed.col_from_visual(text, v);
+        }
+        let n = text.chars().count();
+        (0..=n)
+            .min_by(|a, b| {
+                let da = (self.cursor_vcol(line, text, *a) as f32 - v).abs();
+                let db = (self.cursor_vcol(line, text, *b) as f32 - v).abs();
+                da.total_cmp(&db)
+            })
+            .unwrap_or(0)
     }
 
     pub fn goto(&mut self, p: Position) {

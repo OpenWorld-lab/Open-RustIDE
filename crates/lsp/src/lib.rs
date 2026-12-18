@@ -36,6 +36,8 @@ pub struct Diagnostic {
     pub message: String,
     pub source: String,
     pub code: String,
+    /// The diagnostic as the server sent it, handed back when asking for code actions.
+    pub raw: Value,
 }
 
 #[derive(Clone, Debug)]
@@ -70,17 +72,151 @@ pub struct Symbol {
     pub depth: usize,
 }
 
+/// A quick fix or refactoring offered for a range.
+#[derive(Clone, Debug)]
+pub struct CodeAction {
+    pub title: String,
+    pub kind: String,
+    pub preferred: bool,
+    /// Edits to apply, if the server sent them with the action.
+    pub edit: Vec<(PathBuf, Vec<TextEdit>)>,
+    /// A command to run on the server after (or instead of) the edit.
+    pub command: Option<Value>,
+    /// The raw action, for `codeAction/resolve` when it came without an edit.
+    pub raw: Value,
+}
+
+#[derive(Clone, Debug)]
+pub struct SignatureHelp {
+    pub label: String,
+    /// Character range of the active parameter inside `label`.
+    pub active: Option<(usize, usize)>,
+    pub doc: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct InlayHint {
+    pub line: usize,
+    pub col16: usize,
+    pub label: String,
+    pub pad_left: bool,
+    pub pad_right: bool,
+}
+
+/// Edits of a `WorkspaceEdit` (`changes` and `documentChanges`).
+pub fn workspace_edit(r: &Value) -> Vec<(PathBuf, Vec<TextEdit>)> {
+    let mut v = Vec::new();
+    if let Some(ch) = r["changes"].as_object() {
+        for (uri, edits) in ch {
+            v.push((uri_to_path(uri), text_edits(edits)));
+        }
+    }
+    if let Some(dc) = r["documentChanges"].as_array() {
+        for d in dc {
+            if let Some(uri) = d["textDocument"]["uri"].as_str() {
+                v.push((uri_to_path(uri), text_edits(&d["edits"])));
+            }
+        }
+    }
+    v
+}
+
+fn code_action(a: &Value) -> CodeAction {
+    // A bare Command has `command` as a string; a CodeAction has it as an object.
+    let command = if a["command"].is_string() { Some(a.clone()) } else { a.get("command").filter(|c| c.is_object()).cloned() };
+    CodeAction {
+        title: a["title"].as_str().unwrap_or("").to_string(),
+        kind: a["kind"].as_str().unwrap_or("").to_string(),
+        preferred: a["isPreferred"].as_bool().unwrap_or(false),
+        edit: workspace_edit(&a["edit"]),
+        command,
+        raw: a.clone(),
+    }
+}
+
+fn signature_help(r: &Value) -> Option<SignatureHelp> {
+    let sigs = r["signatures"].as_array()?;
+    let s = sigs.get(r["activeSignature"].as_u64().unwrap_or(0) as usize).or(sigs.first())?;
+    let label = s["label"].as_str().unwrap_or("").to_string();
+    let ap = s["activeParameter"].as_u64().or(r["activeParameter"].as_u64()).unwrap_or(0) as usize;
+    let active = s["parameters"].as_array().and_then(|ps| ps.get(ap)).and_then(|p| match &p["label"] {
+        Value::String(n) => label.find(n.as_str()).map(|i| {
+            let start = label[..i].chars().count();
+            (start, start + n.chars().count())
+        }),
+        Value::Array(a) => {
+            // UTF-16 offsets; fine for the ASCII signatures servers send.
+            Some((a.first()?.as_u64()? as usize, a.get(1)?.as_u64()? as usize))
+        }
+        _ => None,
+    });
+    let doc = parse_markup(&s["documentation"]);
+    Some(SignatureHelp { label, active, doc })
+}
+
+fn inlay_hints(r: &Value) -> Vec<InlayHint> {
+    r.as_array()
+        .map(|a| {
+            a.iter()
+                .map(|h| InlayHint {
+                    line: h["position"]["line"].as_u64().unwrap_or(0) as usize,
+                    col16: h["position"]["character"].as_u64().unwrap_or(0) as usize,
+                    label: match &h["label"] {
+                        Value::String(s) => s.clone(),
+                        Value::Array(parts) => parts.iter().filter_map(|p| p["value"].as_str()).collect(),
+                        _ => String::new(),
+                    },
+                    pad_left: h["paddingLeft"].as_bool().unwrap_or(false),
+                    pad_right: h["paddingRight"].as_bool().unwrap_or(false),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 #[derive(Debug)]
 pub enum LspEvent {
-    Ready { server: String },
-    Diagnostics { path: PathBuf, diagnostics: Vec<Diagnostic> },
-    Hover { path: PathBuf, text: String },
-    Completion { path: PathBuf, items: Vec<CompletionItem> },
+    CodeActions {
+        path: PathBuf,
+        actions: Vec<CodeAction>,
+    },
+    /// An action resolved with its edit, ready to apply.
+    ResolvedAction(CodeAction),
+    SignatureHelp(Option<SignatureHelp>),
+    InlayHints {
+        path: PathBuf,
+        hints: Vec<InlayHint>,
+    },
+    Highlights {
+        path: PathBuf,
+        ranges: Vec<Range>,
+    },
+    Ready {
+        server: String,
+    },
+    Diagnostics {
+        path: PathBuf,
+        diagnostics: Vec<Diagnostic>,
+    },
+    Hover {
+        path: PathBuf,
+        text: String,
+    },
+    Completion {
+        path: PathBuf,
+        items: Vec<CompletionItem>,
+    },
     Definition(Vec<Location>),
     References(Vec<Location>),
-    Edits { path: PathBuf, edits: Vec<TextEdit> },
+    Edits {
+        path: PathBuf,
+        edits: Vec<TextEdit>,
+    },
     WorkspaceEdit(Vec<(PathBuf, Vec<TextEdit>)>),
-    Symbols { path: PathBuf, symbols: Vec<Symbol> },
+    Symbols {
+        path: PathBuf,
+        symbols: Vec<Symbol>,
+    },
     Log(String),
     Progress(String),
     Exited(String),
@@ -95,6 +231,12 @@ enum Pending {
     Format(PathBuf),
     Rename,
     Symbols(PathBuf),
+    CodeActions(PathBuf),
+    Resolve,
+    Signature,
+    Inlay(PathBuf),
+    Highlight(PathBuf),
+    Command,
     Shutdown,
 }
 
@@ -181,9 +323,17 @@ impl LspClient {
                     "formatting": {},
                     "rename": {"prepareSupport": false},
                     "documentSymbol": {"hierarchicalDocumentSymbolSupport": true},
-                    "publishDiagnostics": {"relatedInformation": false}
+                    "publishDiagnostics": {"relatedInformation": false},
+                    "codeAction": {
+                        "codeActionLiteralSupport": {"codeActionKind": {"valueSet": ["", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports"]}},
+                        "isPreferredSupport": true,
+                        "resolveSupport": {"properties": ["edit"]}
+                    },
+                    "signatureHelp": {"signatureInformation": {"documentationFormat": ["markdown", "plaintext"], "parameterInformation": {"labelOffsetSupport": true}, "activeParameterSupport": true}},
+                    "inlayHint": {},
+                    "documentHighlight": {}
                 },
-                "workspace": {"configuration": true, "workspaceFolders": true, "applyEdit": false},
+                "workspace": {"configuration": true, "workspaceFolders": true, "applyEdit": true, "executeCommand": {}, "workspaceEdit": {"documentChanges": true}},
                 "window": {"workDoneProgress": true}
             }
         });
@@ -274,6 +424,41 @@ impl LspClient {
         self.request("textDocument/documentSymbol", json!({"textDocument": {"uri": path_to_uri(path)}}), Pending::Symbols(path.to_path_buf()));
     }
 
+    /// Quick fixes and refactorings for a range, given the diagnostics that touch it.
+    pub fn code_actions(&mut self, path: &Path, start: (usize, usize), end: (usize, usize), diagnostics: Value) {
+        let p = json!({
+            "textDocument": {"uri": path_to_uri(path)},
+            "range": {"start": {"line": start.0, "character": start.1}, "end": {"line": end.0, "character": end.1}},
+            "context": {"diagnostics": diagnostics}
+        });
+        self.request("textDocument/codeAction", p, Pending::CodeActions(path.to_path_buf()));
+    }
+    /// Fills in the edit of an action that came without one.
+    pub fn resolve_code_action(&mut self, raw: &Value) {
+        self.request("codeAction/resolve", raw.clone(), Pending::Resolve);
+    }
+    pub fn execute_command(&mut self, cmd: &Value) {
+        let p = json!({"command": cmd["command"], "arguments": cmd.get("arguments").cloned().unwrap_or(json!([]))});
+        self.request("workspace/executeCommand", p, Pending::Command);
+    }
+    pub fn signature_help(&mut self, path: &Path, line: usize, col16: usize) {
+        self.request("textDocument/signatureHelp", Self::pos(path, line, col16), Pending::Signature);
+    }
+    /// Hints for lines `first..=last`; `last_len16` is the UTF-16 length of line `last` (the
+    /// range must end inside the document, or servers reject it).
+    pub fn inlay_hints(&mut self, path: &Path, first: usize, last: usize, last_len16: usize) {
+        let p = json!({"textDocument": {"uri": path_to_uri(path)}, "range": {"start": {"line": first, "character": 0}, "end": {"line": last, "character": last_len16}}});
+        self.request("textDocument/inlayHint", p, Pending::Inlay(path.to_path_buf()));
+    }
+    pub fn document_highlight(&mut self, path: &Path, line: usize, col16: usize) {
+        self.request("textDocument/documentHighlight", Self::pos(path, line, col16), Pending::Highlight(path.to_path_buf()));
+    }
+    /// True if the server said it supports `cap` (a key of its capabilities).
+    pub fn supports(&self, cap: &str) -> bool {
+        let v = &self.capabilities[cap];
+        !(v.is_null() || *v == Value::Bool(false))
+    }
+
     pub fn shutdown(&mut self) {
         if self.initialized {
             self.request_raw("shutdown", Value::Null, Pending::Shutdown);
@@ -303,6 +488,10 @@ impl LspClient {
             // Request from the server: answer so it never waits.
             (Some(m), Some(id)) => {
                 let result = match m.as_str() {
+                    "workspace/applyEdit" => {
+                        out.push(LspEvent::WorkspaceEdit(workspace_edit(&v["params"]["edit"])));
+                        json!({"applied": true})
+                    }
                     "workspace/configuration" => {
                         let n = v["params"]["items"].as_array().map(|a| a.len()).unwrap_or(0);
                         Value::Array(vec![Value::Null; n])
@@ -335,6 +524,7 @@ impl LspClient {
                                         Value::Number(n) => n.to_string(),
                                         _ => String::new(),
                                     },
+                                    raw: d.clone(),
                                 })
                                 .collect()
                         })
@@ -411,22 +601,19 @@ impl LspClient {
                     Pending::Definition => out.push(LspEvent::Definition(locations(r))),
                     Pending::References => out.push(LspEvent::References(locations(r))),
                     Pending::Format(path) => out.push(LspEvent::Edits { path, edits: text_edits(r) }),
-                    Pending::Rename => {
-                        let mut v = Vec::new();
-                        if let Some(ch) = r["changes"].as_object() {
-                            for (uri, edits) in ch {
-                                v.push((uri_to_path(uri), text_edits(edits)));
-                            }
-                        }
-                        if let Some(dc) = r["documentChanges"].as_array() {
-                            for d in dc {
-                                if let Some(uri) = d["textDocument"]["uri"].as_str() {
-                                    v.push((uri_to_path(uri), text_edits(&d["edits"])));
-                                }
-                            }
-                        }
-                        out.push(LspEvent::WorkspaceEdit(v));
+                    Pending::Rename => out.push(LspEvent::WorkspaceEdit(workspace_edit(r))),
+                    Pending::CodeActions(path) => {
+                        let actions = r.as_array().map(|a| a.iter().map(code_action).collect()).unwrap_or_default();
+                        out.push(LspEvent::CodeActions { path, actions });
                     }
+                    Pending::Resolve => out.push(LspEvent::ResolvedAction(code_action(r))),
+                    Pending::Signature => out.push(LspEvent::SignatureHelp(signature_help(r))),
+                    Pending::Inlay(path) => out.push(LspEvent::InlayHints { path, hints: inlay_hints(r) }),
+                    Pending::Highlight(path) => {
+                        let ranges = r.as_array().map(|a| a.iter().map(|h| range(&h["range"])).collect()).unwrap_or_default();
+                        out.push(LspEvent::Highlights { path, ranges });
+                    }
+                    Pending::Command => {}
                     Pending::Symbols(path) => {
                         let mut symbols = Vec::new();
                         fn walk(a: &Value, d: usize, out: &mut Vec<Symbol>) {
@@ -473,5 +660,28 @@ pub fn completion_kind_label(kind: u64) -> &'static str {
         21 => "const",
         22 => "struct",
         _ => "text",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_signature_help_and_actions() {
+        let r =
+            json!({"signatures": [{"label": "fn add(a: i32, b: i32) -> i32", "parameters": [{"label": "a: i32"}, {"label": "b: i32"}]}], "activeParameter": 1});
+        let s = signature_help(&r).unwrap();
+        assert_eq!(&s.label[s.active.unwrap().0..s.active.unwrap().1], "b: i32");
+        let a = code_action(
+            &json!({"title": "Import", "kind": "quickfix", "isPreferred": true, "edit": {"changes": {"file:///tmp/a.rs": [{"range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}}, "newText": "use x;\n"}]}}}),
+        );
+        assert!(a.preferred);
+        assert_eq!(a.edit.len(), 1);
+        assert!(a.command.is_none());
+        let c = code_action(&json!({"title": "Run", "command": "rust-analyzer.run"}));
+        assert!(c.command.is_some());
+        let h = inlay_hints(&json!([{"position": {"line": 2, "character": 5}, "label": [{"value": ": "}, {"value": "i32"}]}]));
+        assert_eq!(h[0].label, ": i32");
     }
 }

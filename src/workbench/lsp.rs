@@ -4,6 +4,7 @@
 use super::{Action, Severity, Workbench};
 use rustide_lsp::{LspClient, LspEvent};
 use rustide_text::Position;
+use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -142,6 +143,9 @@ impl Workbench {
                 self.docs.get_mut(&id).unwrap().lsp_version = version;
             }
         }
+        if let Some(id) = self.active_doc_id() {
+            self.lsp_live_requests(id);
+        }
         let mut events = Vec::new();
         for c in self.lsp.clients.values_mut() {
             for e in c.poll() {
@@ -224,17 +228,60 @@ impl Workbench {
                 }
             }
             LspEvent::WorkspaceEdit(files) => {
-                let mut n = 0;
-                for (p, edits) in files {
-                    if self.find_doc_by_path(&p).is_none() {
-                        self.open_path(&p, None, false);
-                    }
-                    if let Some(id) = self.find_doc_by_path(&p) {
-                        n += edits.len();
-                        self.apply_lsp_edits(id, &edits);
-                    }
+                let n = self.apply_workspace_edit(files);
+                self.status(&format!("{n} alterações aplicadas"));
+            }
+            LspEvent::CodeActions { mut actions, .. } => {
+                if actions.is_empty() {
+                    self.status("Nenhuma ação de código aqui");
+                    return;
                 }
-                self.status(&format!("Renomear fez {n} alterações"));
+                actions.sort_by_key(|a| !a.preferred);
+                let items = actions
+                    .iter()
+                    .enumerate()
+                    .map(|(i, a)| super::quick_input::PickItem {
+                        label: if a.preferred { format!("★ {}", a.title) } else { a.title.clone() },
+                        detail: action_kind_label(&a.kind).into(),
+                        action: Action::Run("editor.action.applyCodeAction".into(), Some(json!(i))),
+                    })
+                    .collect();
+                self.code_actions = actions;
+                self.open_picker("Ações de código", items);
+            }
+            LspEvent::ResolvedAction(a) => self.apply_code_action(a, true),
+            LspEvent::SignatureHelp(s) => {
+                let at = self.active_doc_id().and_then(|id| self.docs.get(&id).map(|d| (id, d.ed.primary().head.line)));
+                self.signature = match (s, at) {
+                    (Some(s), Some((id, line))) if !s.label.is_empty() => Some((id, line, s)),
+                    _ => None,
+                };
+            }
+            LspEvent::InlayHints { path, hints } => {
+                let Some(id) = self.find_doc_by_path(&path) else { return };
+                let d = self.docs.get_mut(&id).unwrap();
+                let n = d.ed.model.line_count();
+                d.inlay = hints
+                    .into_iter()
+                    .filter(|h| h.line < n)
+                    .map(|h| {
+                        let text = d.ed.model.line(h.line);
+                        let col = rustide_rpc::utf16_to_char(&text, h.col16);
+                        let mut label: String = h.label.trim().chars().take(40).collect();
+                        if h.pad_left {
+                            label.insert(0, ' ');
+                        }
+                        if h.pad_right {
+                            label.push(' ');
+                        }
+                        (h.line, col, label)
+                    })
+                    .collect();
+            }
+            LspEvent::Highlights { path, ranges } => {
+                let Some(id) = self.find_doc_by_path(&path) else { return };
+                let conv: Vec<(Position, Position)> = ranges.iter().map(|r| (self.lsp_to_pos(&path, r.start), self.lsp_to_pos(&path, r.end))).collect();
+                self.docs.get_mut(&id).unwrap().highlights.2 = conv;
             }
             LspEvent::Symbols { path, symbols } => {
                 self.symbols_doc = self.find_doc_by_path(&path);
@@ -254,10 +301,123 @@ impl Workbench {
                 }
             }
             LspEvent::Log(l) => self.log("Servidores de linguagem", &l),
-            LspEvent::Progress(p) => self.lsp.progress = p,
+            LspEvent::Progress(p) => {
+                // Servers answer hints with nothing while indexing: ask again when work ends.
+                if p.is_empty() {
+                    for d in self.docs.values_mut() {
+                        d.inlay_asked = u64::MAX;
+                        d.highlights.0 = u64::MAX;
+                    }
+                }
+                self.lsp.progress = p;
+            }
             LspEvent::Exited(name) => {
-                self.log("Servidores de linguagem", &format!("{name} exited"));
-                self.lsp.ready.remove(lang);
+                self.log("Servidores de linguagem", &format!("{name} parou"));
+                let was_ready = self.lsp.ready.remove(lang);
+                let hint =
+                    if name.contains("rust-analyzer") && !was_ready { " Se ele não estiver instalado, rode: rustup component add rust-analyzer" } else { "" };
+                self.notify(Severity::Warning, &format!("O servidor de linguagem {name} parou. Detalhes em Saída › Servidores de linguagem.{hint}"));
+            }
+        }
+    }
+
+    /// Inlay hints after typing settles, and highlights of the symbol under the cursor.
+    fn lsp_live_requests(&mut self, id: u64) {
+        let hints_on = self.settings.string("editor.inlayHints.enabled") != "off";
+        let Some(d) = self.docs.get(&id) else { return };
+        let Some(path) = d.path.clone() else { return };
+        let lang = d.language.clone();
+        let (ver, s) = (d.version(), d.ed.primary());
+        if d.lsp_version != ver || !self.lsp.ready.contains(server_key(&lang)) {
+            return;
+        }
+        let settled = d.last_edit.map(|t| t.elapsed() > Duration::from_millis(400)).unwrap_or(true);
+        let want_hints = hints_on && settled && d.inlay_asked != ver;
+        let want_hl = s.is_empty() && (d.highlights.0 != ver || d.highlights.1 != s.head);
+        let last = d.ed.model.line_count().saturating_sub(1);
+        let last_len16 = d.ed.model.line(last).encode_utf16().count();
+        let col16 = rustide_rpc::char_to_utf16(&d.ed.model.line(s.head.line), s.head.col);
+        let Some(c) = self.lsp.client(&lang) else { return };
+        if want_hints && c.supports("inlayHintProvider") {
+            c.inlay_hints(&path, 0, last, last_len16);
+        }
+        if want_hl && c.supports("documentHighlightProvider") {
+            c.document_highlight(&path, s.head.line, col16);
+        }
+        let d = self.docs.get_mut(&id).unwrap();
+        if !hints_on {
+            d.inlay.clear();
+        }
+        if want_hints {
+            d.inlay_asked = ver;
+        }
+        if want_hl {
+            d.highlights = (ver, s.head, Vec::new());
+        }
+    }
+
+    /// Applies edits across files, opening the ones not open yet. Returns the number of edits.
+    pub fn apply_workspace_edit(&mut self, files: Vec<(PathBuf, Vec<rustide_lsp::TextEdit>)>) -> usize {
+        let mut n = 0;
+        for (p, edits) in files {
+            if self.find_doc_by_path(&p).is_none() {
+                self.open_path(&p, None, false);
+            }
+            if let Some(id) = self.find_doc_by_path(&p) {
+                n += edits.len();
+                self.apply_lsp_edits(id, &edits);
+            }
+        }
+        n
+    }
+
+    /// Asks for quick fixes and refactorings at the selection (Ctrl+.).
+    pub fn request_code_actions(&mut self) {
+        let Some(id) = self.active_doc_id() else { return };
+        self.flush_doc_to_lsp(id);
+        let Some(d) = self.docs.get(&id) else { return };
+        let Some(p) = d.path.clone() else { return };
+        let s = d.ed.primary();
+        let (a, b) = (s.start(), s.end());
+        let c16 = |pos: Position| rustide_rpc::char_to_utf16(&d.ed.model.line(pos.line), pos.col);
+        let (start, end) = ((a.line, c16(a)), (b.line, c16(b)));
+        let diags: Vec<Value> = d.diagnostics.iter().filter(|x| x.range.start.0 <= b.line && x.range.end.0 >= a.line).map(|x| x.raw.clone()).collect();
+        let lang = d.language.clone();
+        match self.lsp.client(&lang) {
+            Some(c) => c.code_actions(&p, start, end, Value::Array(diags)),
+            None => self.status(&format!("Nenhum servidor de linguagem rodando para {lang}")),
+        }
+    }
+
+    /// Applies a picked action: its edit, then its command; resolves it first if it came bare.
+    pub fn apply_code_action(&mut self, a: rustide_lsp::CodeAction, resolved: bool) {
+        let Some(lang) = self.active_doc().map(|d| d.language.clone()) else { return };
+        if a.edit.is_empty() && a.command.is_none() {
+            if !resolved {
+                if let Some(c) = self.lsp.client(&lang) {
+                    c.resolve_code_action(&a.raw);
+                }
+            }
+            return;
+        }
+        if !a.edit.is_empty() {
+            self.apply_workspace_edit(a.edit.clone());
+        }
+        if let Some(cmd) = &a.command {
+            if let Some(c) = self.lsp.client(&lang) {
+                c.execute_command(cmd);
+            }
+        }
+    }
+
+    /// Signature help after typing `(` or `,`.
+    pub fn request_signature(&mut self, id: u64) {
+        self.flush_doc_to_lsp(id);
+        if let Some((p, lang, l, c)) = self.lsp_pos(id) {
+            if let Some(cl) = self.lsp.client(&lang) {
+                if cl.supports("signatureHelpProvider") {
+                    cl.signature_help(&p, l, c);
+                }
             }
         }
     }
@@ -374,6 +534,18 @@ impl Workbench {
             "symbols" => cl.document_symbols(&p),
             _ => {}
         }
+    }
+}
+
+fn action_kind_label(kind: &str) -> &'static str {
+    if kind.starts_with("quickfix") {
+        "Correção rápida"
+    } else if kind.starts_with("refactor") {
+        "Refatorar"
+    } else if kind.starts_with("source") {
+        "Código-fonte"
+    } else {
+        ""
     }
 }
 

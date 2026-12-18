@@ -108,6 +108,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("editor.action.goToReferences", "Ir para as referências"),
     ("editor.action.rename", "Renomear símbolo"),
     ("editor.action.formatDocument", "Formatar documento"),
+    ("editor.action.quickFix", "Ações de código e correções rápidas"),
+    ("editor.action.triggerParameterHints", "Mostrar a assinatura da função"),
     ("editor.action.marker.next", "Ir para o próximo problema"),
     ("editor.action.marker.prev", "Ir para o problema anterior"),
     ("workbench.action.terminal.new", "Terminal: novo terminal"),
@@ -566,6 +568,18 @@ impl Workbench {
             "editor.action.revealDefinition" => self.lsp_request("definition", None),
             "editor.action.goToReferences" => self.lsp_request("references", None),
             "editor.action.formatDocument" => self.lsp_request("format", None),
+            "editor.action.quickFix" => self.request_code_actions(),
+            "editor.action.triggerParameterHints" => {
+                if let Some(id) = self.active_doc_id() {
+                    self.request_signature(id);
+                }
+            }
+            "editor.action.applyCodeAction" => {
+                let i = args.as_ref().and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                if let Some(a) = self.code_actions.get(i).cloned() {
+                    self.apply_code_action(a, false);
+                }
+            }
             "editor.action.rename" => {
                 if let Some(w) = self.active_doc().and_then(|d| d.ed.word_at_cursor()) {
                     self.dialog = Some(super::Dialog::Input {

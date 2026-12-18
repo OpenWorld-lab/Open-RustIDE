@@ -46,6 +46,7 @@ pub fn registry() -> Vec<SettingDef> {
         s!("editor.renderLineHighlight", "line", "Destacar a linha atual.", ["none", "line"]),
         s!("editor.minimap.enabled", true, "Mostrar o minimapa."),
         s!("editor.bracketPairColorization.enabled", true, "Colorir pares de colchetes pelo nível de aninhamento."),
+        s!("editor.inlayHints.enabled", "on", "Mostrar dicas do servidor de linguagem dentro do código (tipos, nomes de parâmetros).", ["on", "off"]),
         s!("editor.stickyScroll.enabled", true, "Fixar no topo as linhas dos blocos em que o cursor está ao rolar."),
         s!("editor.minimap.maxColumn", 120, "Máximo de colunas desenhadas no minimapa."),
         s!("editor.wordSeparators", "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?", "Caracteres que separam palavras."),

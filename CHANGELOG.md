@@ -25,6 +25,9 @@
 - Tema escuro em cinzas neutros, com cores de sintaxe mais legíveis.
 - Explorador ganhou **Estrutura** (funções, tipos e blocos do arquivo, com o item onde está o cursor destacado; vem do servidor de linguagem ou, sem ele, de uma leitura própria para Rust, JS/TS, Python, Go e Markdown) e **Linha do tempo** (commits que mexeram no arquivo, com `há 3 dias`).
 - Ícones novos: os da interface vêm do Lucide e os de arquivos e pastas vêm do Material Icon Theme (mais de mil tipos reconhecidos), desenhados a partir de SVG. Licenças em `assets/icons/LICENSES.md`.
+- Servidor de linguagem mais completo: **ações de código e correções rápidas** (Ctrl+.), **assinatura da função** ao digitar `(` ou `,` (Ctrl+Shift+Espaço), **dicas no código** (tipos e nomes de parâmetros; `editor.inlayHints.enabled`) e **destaque das ocorrências** do símbolo sob o cursor. Edições pedidas pelo servidor (`workspace/applyEdit`) agora são aplicadas.
+- Quando o servidor de linguagem para, aparece um aviso dizendo onde ver o motivo (e, para o rust-analyzer, como instalar).
+- Correção: o pedido de dicas mandava uma linha além do fim do arquivo e o servidor recusava.
 
 ## Ciclo 1 — Fundação
 

@@ -153,10 +153,15 @@ pub struct Workbench {
     pub focus: Focus,
     pub completion: Option<editor_view::Completion>,
     pub hover: Option<editor_view::Hover>,
+    /// Actions from the last code action request, picked by index.
+    pub code_actions: Vec<rustide_lsp::CodeAction>,
+    /// Signature help shown while typing a call: (doc, line, help).
+    pub signature: Option<(u64, usize, rustide_lsp::SignatureHelp)>,
     pub hover_probe: Option<(u64, Position, Instant, egui::Pos2)>,
     pub dialog: Option<Dialog>,
     pub explorer_selected: Option<PathBuf>,
     pub screenshot: Option<PathBuf>,
+    shot_wait_lsp: Option<Instant>,
     frame: u64,
     shot_requested: bool,
     pub font_size: f32,
@@ -248,6 +253,7 @@ impl Workbench {
             dialog: None,
             explorer_selected: None,
             screenshot,
+            shot_wait_lsp: None,
             frame: 0,
             shot_requested: false,
             font_size: 14.0,
@@ -271,6 +277,8 @@ impl Workbench {
             nav_fwd: Vec::new(),
             nav_moving: false,
             cursor_screen: None,
+            code_actions: Vec::new(),
+            signature: None,
             symbols_doc: None,
             symbols_picker_pending: false,
             problems: BTreeMap::new(),
@@ -336,6 +344,8 @@ impl Workbench {
             "configuracoes" => self.show_tab(Tab::Settings, false),
             "claro" => self.scene_theme = Some("Open World Claro".into()),
             "editor" => self.explorer_timeline = true,
+            // Waits for the language server's inlay hints before the shot (up to 3 minutes).
+            "lsp" => self.shot_wait_lsp = Some(Instant::now()),
             _ => {}
         }
     }
@@ -1275,7 +1285,11 @@ impl Workbench {
 
     fn screenshot_tick(&mut self, ctx: &Context) {
         let Some(path) = self.screenshot.clone() else { return };
-        if self.frame >= 120 && !self.shot_requested {
+        let lsp_pending = self.shot_wait_lsp.map(|t| {
+            let has = self.active_doc().map(|d| !d.inlay.is_empty()).unwrap_or(false);
+            !has && t.elapsed() < Duration::from_secs(180)
+        });
+        if self.frame >= 120 && !self.shot_requested && lsp_pending != Some(true) {
             self.shot_requested = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }

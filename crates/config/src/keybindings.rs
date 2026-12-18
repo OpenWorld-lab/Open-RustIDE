@@ -161,6 +161,8 @@ pub const DEFAULTS: &[(&str, &str, Option<&str>)] = &[
     ("shift+f12", "editor.action.goToReferences", Some("editorTextFocus")),
     ("f2", "editor.action.rename", Some("editorTextFocus")),
     ("shift+alt+f", "editor.action.formatDocument", Some("editorTextFocus")),
+    ("ctrl+.", "editor.action.quickFix", Some("editorTextFocus")),
+    ("ctrl+shift+space", "editor.action.triggerParameterHints", Some("editorTextFocus")),
     ("f8", "editor.action.marker.next", None),
     ("shift+f8", "editor.action.marker.prev", None),
     ("f5", "workbench.action.debug.start", Some("!inDebugMode")),

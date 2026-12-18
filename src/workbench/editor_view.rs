@@ -382,7 +382,7 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
     let pos_at = |doc: &super::document::Document, p: egui::Pos2| -> Position {
         let line = (((p.y - rect.min.y + doc.scroll.y) / lh).floor().max(0.0) as usize).min(line_count - 1);
         let text = doc.ed.model.line(line);
-        let col = doc.ed.col_from_visual(&text, (p.x - lay.text_left + doc.scroll.x) / cw);
+        let col = doc.col_at_vcol(line, &text, (p.x - lay.text_left + doc.scroll.x) / cw);
         Position::new(line, col)
     };
     let mods = ui.input(|i| i.modifiers);
@@ -478,7 +478,7 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             };
         }
         let text = doc.ed.model.line(h.line);
-        let x = doc.ed.visual_col(&text, h.col) as f32 * cw;
+        let x = doc.cursor_vcol(h.line, &text, h.col) as f32 * cw;
         let vw = lay.content.width() - 20.0;
         if x < doc.scroll.x {
             doc.scroll.x = (x - 40.0).max(0.0);
@@ -513,6 +513,13 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
         Vec::new()
     };
     // Occurrences of the selected word (selectionHighlight).
+    // Server highlights count only while the cursor still sits inside one of them.
+    let highlights: Vec<(Position, Position)> =
+        if doc.highlights.0 == doc.version() && primary.is_empty() && doc.highlights.2.iter().any(|(a, b)| *a <= primary.head && primary.head <= *b) {
+            doc.highlights.2.clone()
+        } else {
+            Vec::new()
+        };
     let sel_word: Option<String> = if primary.anchor.line == primary.head.line && !primary.is_empty() {
         let t = doc.ed.model.text_in(primary.start(), primary.end());
         (t.chars().count() >= 2 && t.chars().all(|c| c.is_alphanumeric() || c == '_')).then_some(t)
@@ -555,7 +562,12 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
     for line in first..last {
         let y = rect.min.y + line as f32 * lh - doc.scroll.y;
         let text = doc.ed.model.line(line);
-        let (disp, map) = expand_tabs(&text, tab, stop_after);
+        let (disp, tmap) = expand_tabs(&text, tab, stop_after);
+        // Inlay hints push the text right: boundaries (selections, squiggles) move with them.
+        let mut hint_at: Vec<(usize, &str)> = doc.inlay.iter().filter(|h| h.0 == line).map(|h| (vcol(&tmap, h.1), h.2.as_str())).collect();
+        hint_at.sort_by_key(|h| h.0);
+        let map: Vec<usize> =
+            if hint_at.is_empty() { tmap.clone() } else { tmap.iter().enumerate().map(|(c, v)| v + doc.hint_shift(line, c, false)).collect() };
         let is_cursor_line = sels.iter().any(|s| s.head.line == line);
         // Current line highlight.
         if is_cursor_line && primary.is_empty() && sels.len() == 1 {
@@ -574,7 +586,13 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
                 tp.rect_filled(r, 0.0, if *cur { pal.find_match } else { pal.find_match_hl });
             }
         }
-        if let Some(w) = &sel_word {
+        // Occurrences of the symbol under the cursor, from the language server.
+        for (a, b) in highlights.iter().filter(|(a, b)| a.line <= line && b.line >= line) {
+            let sa = if a.line == line { vcol(&map, a.col) } else { 0 };
+            let sb = if b.line == line { vcol(&map, b.col) } else { disp.chars().count() };
+            tp.rect_filled(Rect::from_min_max(pos2(x0 + sa as f32 * cw, y), pos2(x0 + sb as f32 * cw, y + lh)), 2.0, pal.symbol_highlight);
+        }
+        if let (Some(w), true) = (&sel_word, highlights.is_empty()) {
             let mut from = 0;
             while let Some(i) = text[from..].find(w.as_str()) {
                 let s = from + i;
@@ -640,8 +658,8 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
         for t in &toks {
             let rule = wb.theme.token_style(t.scope);
             let (c, it) = rule.map(|r| (r.foreground.map(style::c).unwrap_or(pal.editor_fg), r.italic)).unwrap_or((pal.editor_fg, false));
-            let a = vcol(&map, t.start).min(chars.len());
-            let b = vcol(&map, t.end).min(chars.len());
+            let a = vcol(&tmap, t.start).min(chars.len());
+            let b = vcol(&tmap, t.end).min(chars.len());
             if a < b {
                 colors[a..b].fill((c, it));
                 if t.scope.contains("string") || t.scope.contains("comment") {
@@ -669,18 +687,27 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
                 }
             }
         }
-        let mut i = 0;
-        while i < chars.len() {
+        let hint_fmt = egui::TextFormat { font_id: font.clone(), color: pal.inlay_fg, background: pal.inlay_bg, ..Default::default() };
+        let (mut i, mut hk) = (0, 0);
+        loop {
+            while hk < hint_at.len() && hint_at[hk].0 <= i {
+                job.append(hint_at[hk].1, 0.0, hint_fmt.clone());
+                hk += 1;
+            }
+            if i >= chars.len() {
+                break;
+            }
+            let stop = hint_at.get(hk).map(|h| h.0).unwrap_or(chars.len());
             let (c, it) = colors[i];
             let mut j = i;
-            while j < chars.len() && colors[j] == (c, it) {
+            while j < chars.len() && j < stop && colors[j] == (c, it) {
                 j += 1;
             }
             let s: String = chars[i..j].iter().collect();
             job.append(&s, 0.0, fmt(c, it));
             i = j;
         }
-        if !chars.is_empty() {
+        if !chars.is_empty() || !hint_at.is_empty() {
             let galley = ui.fonts(|f| f.layout_job(job));
             let gy = y + (lh - galley.size().y) / 2.0;
             tp.galley(pos2(x0, gy), galley, pal.editor_fg);
@@ -789,7 +816,7 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
                 continue;
             }
             let text = doc.ed.model.line(line);
-            let x = lay.text_left - doc.scroll.x + doc.ed.visual_col(&text, s.head.col) as f32 * cw;
+            let x = lay.text_left - doc.scroll.x + doc.cursor_vcol(s.head.line, &text, s.head.col) as f32 * cw;
             let y = rect.min.y + line as f32 * lh - doc.scroll.y;
             let r = match cursor_style.as_str() {
                 "block" => Rect::from_min_size(pos2(x, y), vec2(cw, lh)),
@@ -962,7 +989,7 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
     let cursor_screen = {
         let h = primary.head;
         let text = doc.ed.model.line(h.line);
-        pos2(lay.text_left - doc.scroll.x + doc.ed.visual_col(&text, h.col) as f32 * cw, rect.min.y + (h.line + 1) as f32 * lh - doc.scroll.y)
+        pos2(lay.text_left - doc.scroll.x + doc.cursor_vcol(h.line, &text, h.col) as f32 * cw, rect.min.y + (h.line + 1) as f32 * lh - doc.scroll.y)
     };
     if active_group {
         wb.cursor_screen = Some(cursor_screen);
@@ -977,6 +1004,7 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
     }
     completion_widget(wb, ui, id);
     hover_widget(wb, ui, id);
+    signature_widget(wb, ui, id);
     wb.actions.extend(actions);
 }
 
@@ -996,6 +1024,7 @@ impl Workbench {
 fn editor_input(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
     let events = ui.input(|i| i.events.clone());
     let mut typed_trigger = false;
+    let mut sig_trigger = false;
     let mut changed_line: Option<usize> = None;
     let page = ((ui.max_rect().height() / wb.line_height) as isize - 2).max(1);
     for ev in events {
@@ -1009,6 +1038,11 @@ fn editor_input(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
                 }
                 doc.ed.type_text(&t);
                 let c = t.chars().last().unwrap_or(' ');
+                if c == '(' || c == ',' {
+                    sig_trigger = true;
+                } else if c == ')' {
+                    wb.signature = None;
+                }
                 if c.is_alphanumeric() || c == '_' || c == '.' || c == ':' {
                     typed_trigger = true;
                 } else {
@@ -1157,6 +1191,9 @@ fn editor_input(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
             d.seen_version = d.version();
         }
     }
+    if sig_trigger {
+        wb.request_signature(id);
+    }
     if typed_trigger {
         let anchor = wb.word_prefix_start(id);
         let keep = wb.completion.as_ref().map(|c| c.doc == id && c.anchor == anchor).unwrap_or(false);
@@ -1267,6 +1304,51 @@ fn completion_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
         }
         wb.completion = None;
     }
+}
+
+/// The signature of the call being typed, above the cursor, with the current parameter marked.
+fn signature_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
+    let Some((doc, line, s)) = &wb.signature else { return };
+    let cur = wb.docs.get(doc).map(|d| d.ed.primary().head.line);
+    if *doc != id || cur != Some(*line) || ui.input(|i| i.key_pressed(Key::Escape)) {
+        wb.signature = None;
+        return;
+    }
+    let Some(at) = wb.cursor_screen else { return };
+    let pal = wb.pal.clone();
+    let font = FontId::monospace(wb.font_size * 0.95);
+    let mut job = egui::text::LayoutJob::default();
+    let chars: Vec<char> = s.label.chars().collect();
+    let (a, b) = s.active.unwrap_or((0, 0));
+    let (a, b) = (a.min(chars.len()), b.min(chars.len()).max(a.min(chars.len())));
+    let part = |r: &[char]| r.iter().collect::<String>();
+    job.append(&part(&chars[..a]), 0.0, egui::TextFormat::simple(font.clone(), pal.editor_fg));
+    job.append(
+        &part(&chars[a..b]),
+        0.0,
+        egui::TextFormat { font_id: font.clone(), color: pal.accent, underline: Stroke::new(1.0_f32, pal.accent), ..Default::default() },
+    );
+    job.append(&part(&chars[b..]), 0.0, egui::TextFormat::simple(font, pal.editor_fg));
+    job.wrap.max_width = 640.0;
+    let doc_text = s.doc.lines().take(4).collect::<Vec<_>>().join("\n");
+    let lh = wb.line_height;
+    egui::Area::new(egui::Id::new("signature")).fixed_pos(pos2(at.x - 12.0, at.y - lh - 6.0)).pivot(Align2::LEFT_BOTTOM).order(egui::Order::Tooltip).show(
+        ui.ctx(),
+        |ui| {
+            egui::Frame::NONE
+                .fill(pal.widget_bg)
+                .stroke(Stroke::new(1.0_f32, pal.card_border))
+                .corner_radius(6.0)
+                .inner_margin(egui::Margin::symmetric(10, 6))
+                .show(ui, |ui| {
+                    ui.label(job);
+                    if !doc_text.trim().is_empty() {
+                        ui.add_space(2.0);
+                        ui.label(egui::RichText::new(doc_text).size(12.0).color(pal.desc));
+                    }
+                });
+        },
+    );
 }
 
 fn hover_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
