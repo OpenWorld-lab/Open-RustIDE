@@ -270,6 +270,54 @@ impl Workbench {
             .collect()
     }
 
+    /// Rescans extensions and starts the host again, after an install or uninstall.
+    pub fn restart_ext_host(&mut self) {
+        if let Some(h) = self.ext_host.as_mut() {
+            h.shutdown();
+        }
+        self.ext_host = None;
+        self.ext_host_tried = false;
+        self.extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
+    }
+
+    /// Asks for a `.vsix` file and installs it (Extensions › Install from VSIX...).
+    pub fn install_vsix_dialog(&mut self) {
+        let Some(file) = rfd::FileDialog::new().set_title("Instalar extensão").add_filter("Pacote de extensão", &["vsix"]).pick_file() else { return };
+        self.install_vsix(&file);
+    }
+
+    pub fn install_vsix(&mut self, file: &std::path::Path) {
+        let root = rustide_config::paths::extensions_dir();
+        let _ = std::fs::create_dir_all(&root);
+        match rustide_extensions::install_vsix(file, &root) {
+            Ok(e) => {
+                self.restart_ext_host();
+                self.selected_extension = Some(e.id.clone());
+                self.notify(Severity::Info, &format!("{} {} instalada.", e.display_name, e.version));
+            }
+            Err(err) => self.notify(Severity::Error, &format!("Não deu para instalar a extensão: {err}")),
+        }
+    }
+
+    pub fn uninstall_extension(&mut self, id: &str) {
+        let Some(e) = self.extensions.iter().find(|x| x.id == id).cloned() else { return };
+        let ok = rfd::MessageDialog::new()
+            .set_title("Desinstalar extensão")
+            .set_description(format!("Desinstalar {}? A pasta {} será apagada.", e.display_name, e.path.display()))
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show();
+        if ok != rfd::MessageDialogResult::Yes {
+            return;
+        }
+        match rustide_extensions::uninstall(&e, &rustide_config::paths::extensions_dir()) {
+            Ok(()) => {
+                self.restart_ext_host();
+                self.notify(Severity::Info, &format!("{} desinstalada.", e.display_name));
+            }
+            Err(err) => self.notify(Severity::Error, &format!("Não deu para desinstalar: {err}")),
+        }
+    }
+
     /// True if a command belongs to an extension that can run (registered or contributed).
     pub fn is_ext_command(&self, cmd: &str) -> bool {
         let Some(h) = self.ext_host.as_ref().filter(|h| h.alive) else { return false };

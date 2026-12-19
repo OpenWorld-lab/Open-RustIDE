@@ -390,6 +390,10 @@ impl Workbench {
                 self.output_channel = "Extensões".into();
                 self.panel_height = 190.0;
                 self.shot_wait_ext = Some((Instant::now(), None));
+                if let Some(e) = ext_host::runnable(self).first() {
+                    self.view = View::Extensions;
+                    self.show_tab(Tab::Extension(e.id.clone()), false);
+                }
             }
             _ => {}
         }

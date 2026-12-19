@@ -179,10 +179,67 @@ pub fn scan(dirs: &[(PathBuf, bool)]) -> Vec<Extension> {
     out
 }
 
+/// Installs a `.vsix` package (a zip whose `extension/` folder is the extension) into `root`,
+/// as `publisher.name-version`, replacing an older copy of the same extension.
+pub fn install_vsix(vsix: &Path, root: &Path) -> Result<Extension, String> {
+    let file = std::fs::File::open(vsix).map_err(|e| format!("não deu para abrir {}: {e}", vsix.display()))?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("o arquivo não é um .vsix válido: {e}"))?;
+    let tmp = root.join(format!(".instalando-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let result = (|| {
+        for i in 0..zip.len() {
+            let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
+            // `enclosed_name` refuses paths that would leave the folder (`..`, absolute paths).
+            let Some(name) = entry.enclosed_name() else { continue };
+            let Ok(rel) = name.strip_prefix("extension") else { continue };
+            if rel.as_os_str().is_empty() {
+                continue;
+            }
+            let out = tmp.join(rel);
+            if entry.is_dir() {
+                std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            } else {
+                if let Some(parent) = out.parent() {
+                    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                let mut f = std::fs::File::create(&out).map_err(|e| e.to_string())?;
+                std::io::copy(&mut entry, &mut f).map_err(|e| e.to_string())?;
+            }
+        }
+        let ext = read_manifest(&tmp, false).ok_or("o pacote não tem um package.json válido em extension/")?;
+        let dest = root.join(format!("{}-{}", ext.id, ext.version).to_lowercase());
+        // Older folders of the same extension go away.
+        if let Ok(rd) = std::fs::read_dir(root) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if p != tmp && read_manifest(&p, false).is_some_and(|x| x.id == ext.id) {
+                    let _ = std::fs::remove_dir_all(&p);
+                }
+            }
+        }
+        std::fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
+        read_manifest(&dest, false).ok_or_else(|| "a extensão instalada não pôde ser lida".to_string())
+    })();
+    let _ = std::fs::remove_dir_all(&tmp);
+    result
+}
+
+/// Removes an installed extension's folder; only inside `root`, never elsewhere.
+pub fn uninstall(ext: &Extension, root: &Path) -> Result<(), String> {
+    if ext.builtin || !ext.path.starts_with(root) {
+        return Err("só dá para desinstalar extensões instaladas no Open RustIDE".into());
+    }
+    std::fs::remove_dir_all(&ext.path).map_err(|e| e.to_string())
+}
+
 /// Folders Open RustIDE scans: its own, and the user's existing VS Code extensions so their
 /// themes and languages carry over.
 pub fn default_dirs() -> Vec<(PathBuf, bool)> {
     let mut v = vec![(rustide_config::paths::extensions_dir(), false)];
+    // An isolated profile (checks, screenshots) leaves the person's own folders out.
+    if std::env::var_os("OPEN_RUSTIDE_DATA_DIR").is_some() {
+        return v;
+    }
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
     v.push((home.join(".vscode").join("extensions"), false));
     v
@@ -191,6 +248,35 @@ pub fn default_dirs() -> Vec<(PathBuf, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vsix_install_and_uninstall() {
+        use std::io::Write;
+        let root = std::env::temp_dir().join(format!("rustide-vsix-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let vsix = root.join("t.vsix");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&vsix).unwrap());
+            let o = zip::write::SimpleFileOptions::default();
+            z.start_file("extension.vsixmanifest", o).unwrap();
+            z.write_all(b"<x/>").unwrap();
+            z.start_file("extension/package.json", o).unwrap();
+            z.write_all(br#"{"name":"oi","publisher":"ow","version":"1.2.0","main":"./out/main.js"}"#).unwrap();
+            z.start_file("extension/out/main.js", o).unwrap();
+            z.write_all(b"exports.activate = () => {};").unwrap();
+            z.start_file("extension/../../fora.txt", o).unwrap();
+            z.write_all(b"nao").unwrap();
+        }
+        let e = install_vsix(&vsix, &root).unwrap();
+        assert_eq!(e.id, "ow.oi");
+        assert!(root.join("ow.oi-1.2.0").join("out").join("main.js").exists());
+        assert!(e.main.as_ref().is_some_and(|m| m.exists()));
+        assert!(!std::env::temp_dir().join("fora.txt").exists(), "zip entries must stay inside the folder");
+        uninstall(&e, &root).unwrap();
+        assert!(!root.join("ow.oi-1.2.0").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
     #[test]
     fn manifest() {
         let dir = std::env::temp_dir().join(format!("rustide-ext-test-{}", std::process::id()));

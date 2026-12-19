@@ -36,6 +36,7 @@ pub const SKIP_SHELL: &[&str] = &[
 /// (id, palette title).
 pub const COMMANDS: &[(&str, &str)] = &[
     ("workbench.action.showCommands", "Mostrar todos os comandos"),
+    ("workbench.extensions.action.installVSIX", "Extensões: Instalar de um arquivo .vsix..."),
     ("workbench.action.quickOpen", "Ir para o arquivo..."),
     ("workbench.action.gotoLine", "Ir para a linha..."),
     ("workbench.action.gotoSymbol", "Ir para o símbolo..."),
@@ -722,6 +723,12 @@ impl Workbench {
                 let n: Vec<String> = self.notifications.iter().rev().take(20).map(|n| n.text.clone()).collect();
                 let items = n.into_iter().map(|t| PickItem { label: t, detail: String::new(), action: Action::Run("noop".into(), None) }).collect();
                 self.open_picker("Notificações", items);
+            }
+            "workbench.extensions.action.installVSIX" => self.install_vsix_dialog(),
+            "_extensions.uninstall" => {
+                if let Some(id) = args.as_ref().and_then(|a| a.as_str()).map(String::from) {
+                    self.uninstall_extension(&id);
+                }
             }
             "_extHost.reply" => {
                 if let (Some(h), Some(a)) = (&self.ext_host, &args) {

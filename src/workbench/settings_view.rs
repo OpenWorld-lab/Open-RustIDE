@@ -314,6 +314,21 @@ pub fn extension_details(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: 
         ui.label(RichText::new(format!("{}  ·  v{}  ·  {}", e.id, e.version, e.path.display())).color(pal.desc));
         ui.add_space(6.0);
         ui.label(RichText::new(&e.description).color(pal.fg));
+        ui.add_space(8.0);
+        let runs = super::ext_host::runnable(wb).iter().any(|x| x.id == e.id);
+        let state = match (&e.main, runs, wb.ext_host.as_ref().is_some_and(|h| h.alive)) {
+            (None, _, _) => "Só contribuições declarativas (temas, linguagens, configurações).",
+            (Some(_), true, true) => "Código rodando no processo das extensões.",
+            (Some(_), true, false) => "Tem código; ele roda quando o Node.js estiver disponível.",
+            (Some(_), false, _) => "Tem código, mas não roda: só as extensões instaladas no Open RustIDE rodam (extensions.runCode).",
+        };
+        ui.label(RichText::new(state).color(pal.desc));
+        if e.path.starts_with(rustide_config::paths::extensions_dir()) {
+            ui.add_space(6.0);
+            if ui.button("Desinstalar").clicked() {
+                wb.actions.push(super::Action::Run("_extensions.uninstall".into(), Some(Value::String(e.id.clone()))));
+            }
+        }
         ui.add_space(12.0);
         if !e.themes.is_empty() {
             ui.label(RichText::new("Temas de cor").size(16.0).color(pal.fg));
@@ -343,15 +358,6 @@ pub fn extension_details(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: 
         }
         ui.add_space(8.0);
         ui.label(RichText::new(format!("{} gramáticas · {} arquivos de snippets · {} configurações", e.grammars, e.snippets, e.settings)).color(pal.desc));
-        if e.has_code {
-            ui.add_space(8.0);
-            ui.label(
-                RichText::new(
-                    "Esta extensão tem código para rodar. O Open RustIDE já usa o que ela declara (temas, linguagens), mas ainda não roda o código dela.",
-                )
-                .color(pal.warning),
-            );
-        }
     });
 }
 

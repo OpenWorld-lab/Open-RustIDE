@@ -1109,7 +1109,10 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
     let pal = wb.pal.clone();
     let h = header(ui, &pal, "EXTENSÕES");
     if header_button(ui, &pal, h, 0, Icon::Refresh, "Atualizar") {
-        wb.extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
+        wb.restart_ext_host();
+    }
+    if header_button(ui, &pal, h, 1, Icon::Plus, "Instalar de um arquivo .vsix...") {
+        wb.actions.push(Action::Run("workbench.extensions.action.installVSIX".into(), None));
     }
     egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 12, top: 0, bottom: 6 }).show(ui, |ui| {
         ui.add(egui::TextEdit::singleline(&mut wb.ext_query).hint_text(egui::RichText::new("Buscar extensões").color(pal.desc)).desired_width(f32::INFINITY));
@@ -1121,6 +1124,8 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
         .filter(|e| q.is_empty() || e.display_name.to_lowercase().contains(&q) || e.id.to_lowercase().contains(&q) || e.description.to_lowercase().contains(&q))
         .cloned()
         .collect();
+    let running: std::collections::HashSet<String> =
+        if wb.ext_host.as_ref().is_some_and(|h| h.alive) { super::ext_host::runnable(wb).into_iter().map(|e| e.id).collect() } else { Default::default() };
     let mut open = true;
     section(ui, &pal, &format!("INSTALADAS  ({})", list.len()), &mut open);
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -1166,13 +1171,15 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
             ui.painter().text(pos2(x, r.min.y + 31.0), Align2::LEFT_CENTER, desc, FontId::proportional(12.0), pal.desc);
             let mut chips = Vec::new();
             if !e.themes.is_empty() {
-                chips.push(format!("{} themes", e.themes.len()));
+                chips.push(format!("{} temas", e.themes.len()));
             }
             if !e.languages.is_empty() {
-                chips.push(format!("{} languages", e.languages.len()));
+                chips.push(format!("{} linguagens", e.languages.len()));
             }
-            if e.has_code {
-                chips.push("precisa rodar código".into());
+            if running.contains(&e.id) {
+                chips.push("código rodando".into());
+            } else if e.has_code {
+                chips.push("código não roda".into());
             }
             ui.painter().text(
                 pos2(x, r.min.y + 48.0),

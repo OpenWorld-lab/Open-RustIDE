@@ -8,3 +8,4 @@ license.workspace = true
 [dependencies]
 serde_json.workspace = true
 rustide-config.workspace = true
+zip = { version = "2", default-features = false, features = ["deflate"] }
