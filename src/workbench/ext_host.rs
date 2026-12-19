@@ -10,6 +10,7 @@ use rustide_rpc::{Incoming, Process};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 const HOST_JS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/extension-host/host.js"));
 
@@ -29,8 +30,12 @@ pub struct ExtHost {
     pending: HashMap<i64, String>,
     pub registered: HashSet<String>,
     pub status_items: Vec<StatusItem>,
-    /// Languages already announced with `onLanguage:`.
-    languages: HashSet<String>,
+    /// Documents the host knows: id -> (path, version sent, when it was sent).
+    docs: HashMap<u64, (PathBuf, u64, Instant)>,
+    /// Last active editor sent: (doc, anchor and cursor in UTF-16 columns).
+    active: Option<(u64, [usize; 4])>,
+    /// Completion items extensions gave for the last request: (doc, items).
+    pub completion: Option<(u64, Vec<rustide_lsp::CompletionItem>)>,
     pub alive: bool,
     pub node: String,
 }
@@ -54,6 +59,10 @@ impl ExtHost {
             None => json!([]),
         };
         self.request("executeCommand", json!({"command": command, "args": args}), command);
+    }
+
+    pub fn notify(&self, method: &str, params: Value) {
+        self.send(json!({"jsonrpc": "2.0", "method": method, "params": params}));
     }
 
     pub fn reply(&self, id: &Value, result: Value) {
@@ -83,13 +92,11 @@ impl Workbench {
             self.ext_host_tried = true;
             self.start_ext_host();
         }
-        let Some(h) = self.ext_host.as_mut() else { return };
-        // Activation by language: first time a document of a language is open.
-        let langs: Vec<String> = self.docs.values().map(|d| d.language.clone()).filter(|l| !h.languages.contains(l)).collect();
-        for l in langs {
-            h.send(json!({"jsonrpc": "2.0", "method": "activate", "params": {"event": format!("onLanguage:{l}")}}));
-            h.languages.insert(l);
+        if !self.ext_host.as_ref().is_some_and(|h| h.alive) {
+            return;
         }
+        self.ext_sync_docs(false);
+        let Some(h) = self.ext_host.as_mut() else { return };
         let mut msgs = Vec::new();
         while let Ok(m) = h.proc.rx.try_recv() {
             msgs.push(m);
@@ -138,7 +145,9 @@ impl Workbench {
             pending: HashMap::new(),
             registered: HashSet::new(),
             status_items: Vec::new(),
-            languages: HashSet::new(),
+            docs: HashMap::new(),
+            active: None,
+            completion: None,
             alive: true,
             node: node.to_string_lossy().into_owned(),
         };
@@ -148,6 +157,117 @@ impl Workbench {
         let names: Vec<String> = exts.iter().map(|e| e.display_name.clone()).collect();
         self.log("Extensões", &format!("Rodando {} extensão(ões) com código: {}", names.len(), names.join(", ")));
         self.ext_host = Some(h);
+    }
+
+    /// Sends opened, changed and closed documents and the active editor to the host. Typing is
+    /// sent at most every 300 ms per document unless `now` asks for it right away.
+    pub fn ext_sync_docs(&mut self, now: bool) {
+        let active_id = self.active_doc_id();
+        let Some(h) = self.ext_host.as_mut().filter(|h| h.alive) else { return };
+        let mut seen = HashSet::new();
+        for (id, d) in &self.docs {
+            let Some(p) = d.path.clone() else { continue };
+            seen.insert(*id);
+            let v = d.version();
+            match h.docs.get(id) {
+                None => {
+                    h.notify("didOpen", json!({"path": p, "languageId": d.language, "version": v, "text": d.ed.model.text()}));
+                    h.docs.insert(*id, (p, v, Instant::now()));
+                }
+                Some((_, sent, at)) if *sent != v && (now || at.elapsed() > Duration::from_millis(300)) => {
+                    h.notify("didChange", json!({"path": p, "version": v, "text": d.ed.model.text()}));
+                    h.docs.insert(*id, (p, v, Instant::now()));
+                }
+                _ => {}
+            }
+        }
+        let gone: Vec<u64> = h.docs.keys().filter(|id| !seen.contains(id)).copied().collect();
+        for id in gone {
+            if let Some((p, _, _)) = h.docs.remove(&id) {
+                h.notify("didClose", json!({"path": p}));
+            }
+        }
+        let active = active_id.filter(|id| h.docs.contains_key(id)).map(|id| {
+            let d = &self.docs[&id];
+            let s = d.ed.primary();
+            let u16 = |p: rustide_text::Position| rustide_rpc::char_to_utf16(&d.ed.model.line(p.line), p.col);
+            (id, [s.anchor.line, u16(s.anchor), s.head.line, u16(s.head)])
+        });
+        if active != h.active {
+            h.active = active;
+            match active {
+                Some((id, [al, ac, hl, hc])) => h.notify(
+                    "activeEditor",
+                    json!({"path": h.docs[&id].0, "selection": {"anchor": {"line": al, "character": ac}, "active": {"line": hl, "character": hc}}}),
+                ),
+                None => h.notify("activeEditor", json!({"path": null})),
+            }
+        }
+    }
+
+    /// Asks extensions for completion items at the cursor; they join the language server's.
+    pub fn ext_request_completion(&mut self, id: u64) {
+        self.ext_sync_docs(true);
+        let Some(pos) = self.ext_cursor(id) else { return };
+        if let Some(h) = self.ext_host.as_mut().filter(|h| h.alive) {
+            h.completion = None;
+            h.request("provideCompletion", pos, &format!("completion:{id}"));
+        }
+    }
+
+    pub fn ext_request_hover(&mut self, id: u64, at: rustide_text::Position) {
+        self.ext_sync_docs(true);
+        let Some(d) = self.docs.get(&id) else { return };
+        let Some(p) = d.path.clone() else { return };
+        let c = rustide_rpc::char_to_utf16(&d.ed.model.line(at.line), at.col);
+        if let Some(h) = self.ext_host.as_mut().filter(|h| h.alive) {
+            h.request("provideHover", json!({"path": p, "line": at.line, "character": c}), &format!("hover:{id}"));
+        }
+    }
+
+    fn ext_cursor(&self, id: u64) -> Option<Value> {
+        let d = self.docs.get(&id)?;
+        let p = d.path.clone()?;
+        let h = d.ed.primary().head;
+        Some(json!({"path": p, "line": h.line, "character": rustide_rpc::char_to_utf16(&d.ed.model.line(h.line), h.col)}))
+    }
+
+    /// Edits an extension asked for, in UTF-16 columns like the language server's.
+    fn ext_apply_edits(&mut self, edits: &Value) -> usize {
+        let mut files: Vec<(PathBuf, Vec<rustide_lsp::TextEdit>)> = Vec::new();
+        for e in edits.as_array().into_iter().flatten() {
+            let Some(p) = e["path"].as_str().map(PathBuf::from) else { continue };
+            let pos = |v: &Value| (v["line"].as_u64().unwrap_or(0) as usize, v["character"].as_u64().unwrap_or(0) as usize);
+            let edit = rustide_lsp::TextEdit {
+                range: rustide_lsp::Range { start: pos(&e["range"]["start"]), end: pos(&e["range"]["end"]) },
+                new_text: e["newText"].as_str().unwrap_or("").to_string(),
+            };
+            match files.iter_mut().find(|(f, _)| *f == p) {
+                Some((_, v)) => v.push(edit),
+                None => files.push((p, vec![edit])),
+            }
+        }
+        self.apply_workspace_edit(files)
+    }
+
+    fn ext_completion_items(v: &Value) -> Vec<rustide_lsp::CompletionItem> {
+        v.as_array()
+            .into_iter()
+            .flatten()
+            .map(|i| {
+                let s = |k: &str| i[k].as_str().unwrap_or("").to_string();
+                rustide_lsp::CompletionItem {
+                    label: s("label"),
+                    kind: i["kind"].as_u64().unwrap_or(1),
+                    detail: s("detail"),
+                    insert_text: s("insertText"),
+                    range: None,
+                    sort_text: s("sortText"),
+                    filter_text: s("filterText"),
+                }
+            })
+            .filter(|i| !i.label.is_empty())
+            .collect()
     }
 
     /// True if a command belongs to an extension that can run (registered or contributed).
@@ -169,6 +289,27 @@ impl Workbench {
                     self.log("Extensões", &format!("{what}: {msg}"));
                     if what != "init" {
                         self.notify(Severity::Error, &format!("O comando '{what}' falhou: {msg}"));
+                    }
+                } else if let Some(doc) = what.strip_prefix("completion:").and_then(|s| s.parse::<u64>().ok()) {
+                    let items = Self::ext_completion_items(&v["result"]);
+                    if items.is_empty() {
+                        return;
+                    }
+                    if let Some(h) = self.ext_host.as_mut() {
+                        h.completion = Some((doc, items.clone()));
+                    }
+                    match &mut self.completion {
+                        Some(c) if c.doc == doc => c.items.extend(items),
+                        _ => {
+                            let anchor = self.word_prefix_start(doc);
+                            let screen = self.cursor_screen.unwrap_or_default();
+                            self.completion = Some(super::editor_view::Completion { doc, items, selected: 0, anchor, screen });
+                        }
+                    }
+                } else if let Some(doc) = what.strip_prefix("hover:").and_then(|s| s.parse::<u64>().ok()) {
+                    let text = v["result"].as_str().unwrap_or("").trim().to_string();
+                    if let Some(h) = self.hover.as_mut().filter(|h| h.doc == doc && !text.is_empty()) {
+                        h.text = if h.text.is_empty() { text } else { format!("{}\n---\n{text}", h.text) };
                     }
                 } else if what == "init" {
                     let node = self.ext_host.as_ref().map(|h| h.node.clone()).unwrap_or_default();
@@ -204,6 +345,28 @@ impl Workbench {
                     action: format!("extInput:{id}"),
                     target: PathBuf::new(),
                 });
+            }
+            ("applyEdit", Some(id)) => {
+                let n = self.ext_apply_edits(&p["edits"]);
+                if let Some(h) = &self.ext_host {
+                    h.reply(&id, json!(n > 0));
+                }
+            }
+            ("openDocument", Some(id)) => {
+                if let Some(path) = p["path"].as_str() {
+                    self.open_path(std::path::Path::new(path), None, false);
+                    self.ext_sync_docs(true);
+                }
+                if let Some(h) = &self.ext_host {
+                    h.reply(&id, Value::Null);
+                }
+            }
+            ("saveDocument", Some(id)) => {
+                let doc = p["path"].as_str().and_then(|s| self.find_doc_by_path(std::path::Path::new(s)));
+                let ok = doc.is_some_and(|d| self.save_doc(d, false));
+                if let Some(h) = &self.ext_host {
+                    h.reply(&id, json!(ok));
+                }
             }
             ("clipboardRead", Some(id)) => {
                 if let Some(h) = &self.ext_host {
@@ -270,6 +433,66 @@ impl Workbench {
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};
+
+    /// Starts the host with one extension and returns it, or None without Node.
+    fn start(name: &str, code: &str) -> Option<(Process, PathBuf)> {
+        let node = rustide_rpc::which("node")?;
+        let dir = std::env::temp_dir().join(format!("rustide-exthost-{name}-{}", std::process::id()));
+        let ext = dir.join("ext");
+        std::fs::create_dir_all(&ext).unwrap();
+        std::fs::write(dir.join("host.js"), HOST_JS).unwrap();
+        std::fs::write(ext.join("main.js"), code).unwrap();
+        let cmd = vec![node.to_string_lossy().into_owned(), dir.join("host.js").to_string_lossy().into_owned()];
+        let p = Process::spawn(&cmd, None).unwrap();
+        p.send(&json!({"jsonrpc": "2.0", "id": 1, "method": "init", "params": {"workspaceFolders": [], "settings": {},
+            "extensions": [{"id": "t.t", "path": ext, "main": ext.join("main.js"), "activationEvents": ["onStartupFinished"]}]}}))
+            .unwrap();
+        Some((p, dir))
+    }
+
+    /// Waits for the first message that `pick` accepts.
+    fn wait(p: &Process, mut pick: impl FnMut(&Value) -> bool) -> Option<Value> {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(20) {
+            if let Ok(Incoming::Message(m)) = p.rx.recv_timeout(Duration::from_millis(200)) {
+                if pick(&m) {
+                    return Some(m);
+                }
+            }
+        }
+        None
+    }
+
+    /// Documents, completion, hover and an edit an extension asks for, through the real host.
+    #[test]
+    fn host_documents_providers_and_edits() {
+        let code = r#"
+const vscode = require('vscode');
+exports.activate = (c) => {
+  vscode.languages.registerCompletionItemProvider('rust', { provideCompletionItems: (doc, pos) => [new vscode.CompletionItem('println_ext', vscode.CompletionItemKind.Function), { label: doc.lineAt(pos.line).text.trim() }] });
+  vscode.languages.registerHoverProvider({ language: 'rust' }, { provideHover: (doc, pos) => new vscode.Hover(new vscode.MarkdownString('palavra: ' + doc.getText(doc.getWordRangeAtPosition(pos)))) });
+  vscode.commands.registerCommand('t.edit', () => vscode.window.activeTextEditor.edit((b) => b.insert(new vscode.Position(0, 0), '// ' + vscode.window.activeTextEditor.document.lineCount + '\n')));
+};
+"#;
+        let Some((mut p, dir)) = start("docs", code) else { return };
+        let path = dir.join("a.rs");
+        assert!(wait(&p, |m| m["method"] == "registerCommand").is_some(), "the extension never activated");
+        p.send(&json!({"jsonrpc": "2.0", "method": "didOpen", "params": {"path": path, "languageId": "rust", "version": 1, "text": "fn main() {\n    let total = 1;\n}"}})).unwrap();
+        p.send(&json!({"jsonrpc": "2.0", "method": "activeEditor", "params": {"path": path, "selection": {"anchor": {"line": 1, "character": 8}, "active": {"line": 1, "character": 8}}}})).unwrap();
+        p.send(&json!({"jsonrpc": "2.0", "id": 2, "method": "provideCompletion", "params": {"path": path, "line": 1, "character": 8}})).unwrap();
+        let c = wait(&p, |m| m["id"] == 2).expect("no completion answer");
+        let labels: Vec<&str> = c["result"].as_array().unwrap().iter().filter_map(|i| i["label"].as_str()).collect();
+        assert_eq!(labels, ["println_ext", "let total = 1;"]);
+        assert_eq!(c["result"][0]["kind"], 3, "function kind in LSP numbering");
+        p.send(&json!({"jsonrpc": "2.0", "id": 3, "method": "provideHover", "params": {"path": path, "line": 1, "character": 10}})).unwrap();
+        assert_eq!(wait(&p, |m| m["id"] == 3).expect("no hover")["result"], "palavra: total");
+        p.send(&json!({"jsonrpc": "2.0", "id": 4, "method": "executeCommand", "params": {"command": "t.edit", "args": []}})).unwrap();
+        let e = wait(&p, |m| m["method"] == "applyEdit").expect("no edit request");
+        assert_eq!(e["params"]["edits"][0]["newText"], "// 3\n");
+        assert_eq!(e["params"]["edits"][0]["range"]["start"], json!({"line": 0, "character": 0}));
+        p.kill();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Runs the real host in Node with a tiny extension: it activates, registers a command,
     /// and the command's result comes back. Skipped where Node is not installed.

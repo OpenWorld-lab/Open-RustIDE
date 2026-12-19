@@ -923,6 +923,9 @@ impl Workbench {
                 d.disk_mtime = document::mtime(&path);
                 let lang = d.language.clone();
                 self.lsp.saved(&path, &lang);
+                if let Some(h) = self.ext_host.as_ref().filter(|h| h.alive) {
+                    h.notify("didSave", serde_json::json!({ "path": path }));
+                }
                 self.scm.request_refresh();
                 if self.settings.user_file == path || self.settings.workspace_file.as_deref() == Some(&path) {
                     self.settings.reload();

@@ -187,6 +187,13 @@ impl Workbench {
             }
             LspEvent::Completion { path, items } => {
                 let Some(id) = self.find_doc_by_path(&path).or(self.active_doc_id()) else { return };
+                // Items extensions already gave for this request join the server's.
+                let mut items = items;
+                if let Some((doc, ext)) = self.ext_host.as_ref().and_then(|h| h.completion.clone()) {
+                    if doc == id {
+                        items.extend(ext);
+                    }
+                }
                 if items.is_empty() {
                     self.completion = None;
                     return;
@@ -468,6 +475,7 @@ impl Workbench {
     }
 
     pub fn request_hover(&mut self, id: u64, pos: Position) {
+        self.ext_request_hover(id, pos);
         self.flush_doc_to_lsp(id);
         let Some(d) = self.docs.get(&id) else { return };
         let (Some(p), lang) = (d.path.clone(), d.language.clone()) else { return };
@@ -479,6 +487,7 @@ impl Workbench {
     }
 
     pub fn request_completion(&mut self, id: u64) {
+        self.ext_request_completion(id);
         self.flush_doc_to_lsp(id);
         if let Some((p, lang, l, c)) = self.lsp_pos(id) {
             if let Some(cl) = self.lsp.client(&lang) {
