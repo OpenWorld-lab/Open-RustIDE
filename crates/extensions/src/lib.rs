@@ -41,8 +41,12 @@ pub struct Extension {
     pub themes: Vec<ThemeContribution>,
     pub languages: Vec<LanguageContribution>,
     pub commands: Vec<(String, String)>,
+    /// `contributes.keybindings` for this platform: (keys, command, when).
+    pub keybindings: Vec<(String, String, Option<String>)>,
     pub grammars: usize,
     pub snippets: usize,
+    /// Snippet files the extension contributes: (language, file).
+    pub snippet_files: Vec<(String, PathBuf)>,
     pub settings: usize,
     pub has_code: bool,
     /// Entry file of the extension's code (`main`), resolved inside its folder.
@@ -144,8 +148,31 @@ pub fn read_manifest(dir: &Path, builtin: bool) -> Option<Extension> {
         themes,
         languages,
         commands,
+        keybindings: c["keybindings"]
+            .as_array()
+            .map(|a| {
+                let os = if cfg!(target_os = "windows") {
+                    "win"
+                } else if cfg!(target_os = "macos") {
+                    "mac"
+                } else {
+                    "linux"
+                };
+                a.iter()
+                    .filter_map(|k| {
+                        let keys = k[os].as_str().or(k["key"].as_str())?.to_string();
+                        let cmd = k["command"].as_str()?.to_string();
+                        Some((keys, cmd, k["when"].as_str().map(String::from)))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
         grammars: c["grammars"].as_array().map(|a| a.len()).unwrap_or(0),
         snippets: c["snippets"].as_array().map(|a| a.len()).unwrap_or(0),
+        snippet_files: c["snippets"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|s| Some((s["language"].as_str().unwrap_or("*").to_string(), dir.join(s["path"].as_str()?)))).collect())
+            .unwrap_or_default(),
         settings,
         has_code: v.get("main").is_some() || v.get("browser").is_some(),
         main: v["main"].as_str().map(|m| {
@@ -232,6 +259,43 @@ pub fn uninstall(ext: &Extension, root: &Path) -> Result<(), String> {
     std::fs::remove_dir_all(&ext.path).map_err(|e| e.to_string())
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Snippet {
+    pub name: String,
+    pub prefixes: Vec<String>,
+    pub body: String,
+    pub description: String,
+}
+
+/// Reads a snippet file (`{"name": {"prefix", "body", "description", "scope"}}`). `language`
+/// keeps only entries whose `scope` (in `.code-snippets` files) includes it.
+pub fn read_snippets(path: &Path, language: Option<&str>) -> Vec<Snippet> {
+    let Ok(t) = std::fs::read_to_string(path) else { return Vec::new() };
+    let Ok(Value::Object(m)) = jsonc::parse(&t) else { return Vec::new() };
+    let strs = |v: &Value| match v {
+        Value::String(s) => vec![s.clone()],
+        Value::Array(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        _ => Vec::new(),
+    };
+    m.into_iter()
+        .filter_map(|(name, s)| {
+            if let (Some(scope), Some(lang)) = (s["scope"].as_str(), language) {
+                if !scope.split(',').any(|x| x.trim() == lang) {
+                    return None;
+                }
+            }
+            let prefixes = strs(&s["prefix"]);
+            let body = strs(&s["body"]).join("\n");
+            (!prefixes.is_empty() && !body.is_empty()).then(|| Snippet {
+                name,
+                prefixes,
+                body,
+                description: s["description"].as_str().unwrap_or("").to_string(),
+            })
+        })
+        .collect()
+}
+
 /// Folders Open RustIDE scans: its own, and the user's existing VS Code extensions so their
 /// themes and languages carry over.
 pub fn default_dirs() -> Vec<(PathBuf, bool)> {
@@ -250,6 +314,28 @@ pub mod registry;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snippet_files() {
+        let dir = std::env::temp_dir().join(format!("rustide-snip-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("s.code-snippets");
+        std::fs::write(
+            &f,
+            r#"{ // comentário
+            "Função": {"prefix": ["fn", "func"], "body": ["fn ${1:nome}() {", "\t$0", "}"], "description": "Uma função", "scope": "rust,c"},
+            "Só JS": {"prefix": "log", "body": "console.log($1)", "scope": "javascript"},
+            "Vazio": {"prefix": "x"}
+        }"#,
+        )
+        .unwrap();
+        let rust = read_snippets(&f, Some("rust"));
+        assert_eq!(rust.len(), 1);
+        assert_eq!(rust[0].prefixes, ["fn", "func"]);
+        assert_eq!(rust[0].body, "fn ${1:nome}() {\n\t$0\n}");
+        assert_eq!(read_snippets(&f, None).len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn vsix_install_and_uninstall() {

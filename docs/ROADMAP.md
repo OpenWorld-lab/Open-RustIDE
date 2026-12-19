@@ -41,4 +41,5 @@ O código das extensões já roda em Node.js, num processo separado (`extension-
 
 - Mais provedores vindos de extensões: ações de código, renomear, símbolos e lentes de código (conclusão, hover, definição, formatação e diagnósticos já funcionam).
 - Webviews, árvores de visualização próprias e controle de versão de extensões.
-- Atualizar extensões instaladas quando sair versão nova no registro.
+- Snippets: navegar entre os campos com Tab (hoje o cursor vai ao primeiro campo).
+- Atualizar extensões sozinho, sem clicar (hoje avisa e atualiza com um clique).

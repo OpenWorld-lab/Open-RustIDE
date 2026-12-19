@@ -250,6 +250,18 @@ impl Keybindings {
         }
     }
 
+    /// Adds bindings extensions contribute: after the defaults, before the person's own, so
+    /// `keybindings.json` still wins.
+    pub fn add_contributed(&mut self, list: &[(String, String, Option<String>)]) {
+        let at = self.bindings.iter().position(|b| b.source == "user").unwrap_or(self.bindings.len());
+        let new: Vec<Binding> = list
+            .iter()
+            .filter(|(_, c, _)| !c.is_empty() && !c.starts_with('-'))
+            .filter_map(|(k, c, w)| Some(Binding { keys: parse_keys(k)?, command: c.clone(), when: w.clone(), args: None, source: "extension" }))
+            .collect();
+        self.bindings.splice(at..at, new);
+    }
+
     pub fn label_for(&self, command: &str) -> Option<String> {
         self.bindings.iter().rev().find(|b| b.command == command).map(|b| b.keys.iter().map(|k| k.label()).collect::<Vec<_>>().join(" "))
     }
@@ -262,6 +274,21 @@ impl Keybindings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn contributed_bindings_sit_between_defaults_and_user() {
+        let dir = std::env::temp_dir().join(format!("rustide-kb-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("keybindings.json");
+        std::fs::write(&f, r#"[{"key":"ctrl+alt+k","command":"meu.comando"}]"#).unwrap();
+        let mut k = Keybindings::load(&f);
+        k.add_contributed(&[("ctrl+alt+k".into(), "ext.comando".into(), None), ("ctrl+alt+j".into(), "ext.outro".into(), None)]);
+        let none = |_: &str| None;
+        let press = |s: &str| parse_keys(s).unwrap();
+        assert_eq!(k.resolve(&press("ctrl+alt+k"), &none), Some(Ok(("meu.comando".into(), None))));
+        assert_eq!(k.resolve(&press("ctrl+alt+j"), &none), Some(Ok(("ext.outro".into(), None))));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     #[test]
     fn chords_and_when() {
         let kb = Keybindings::load(Path::new("does-not-exist.json"));

@@ -12,6 +12,7 @@ pub mod editor;
 pub mod find;
 pub mod model;
 pub mod piece_table;
+pub mod snippet;
 pub mod word;
 
 pub use editor::{EditorOptions, EditorState};

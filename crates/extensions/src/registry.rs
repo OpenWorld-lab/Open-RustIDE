@@ -68,6 +68,37 @@ pub fn search(base: &str, query: &str) -> Result<Vec<Listing>, String> {
     Ok(parse_search(&v))
 }
 
+/// The registry's current release of `namespace.name`, if it has one.
+pub fn latest(base: &str, id: &str) -> Result<Option<Listing>, String> {
+    let Some((ns, name)) = id.split_once('.') else { return Ok(None) };
+    let url = format!("{}/api/{}/{}", base.trim_end_matches('/'), encode(ns), encode(name));
+    let text = match agent().get(&url).call() {
+        Ok(r) => r.into_string().map_err(|e| e.to_string())?,
+        Err(ureq::Error::Status(404, _)) => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    let v: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    Ok(parse_search(&serde_json::json!({ "extensions": [v] })).into_iter().next())
+}
+
+/// Whether `candidate` is a newer version than `current` (dotted numbers; pre-release tags lose).
+pub fn is_newer(candidate: &str, current: &str) -> bool {
+    let parse = |s: &str| -> (Vec<u64>, bool) {
+        let (core, pre) = s.split_once('-').map(|(a, _)| (a, true)).unwrap_or((s, false));
+        (core.split('.').map(|p| p.parse().unwrap_or(0)).collect(), pre)
+    };
+    let (a, a_pre) = parse(candidate);
+    let (b, b_pre) = parse(current);
+    let n = a.len().max(b.len());
+    for i in 0..n {
+        let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0));
+        if x != y {
+            return x > y;
+        }
+    }
+    b_pre && !a_pre
+}
+
 /// Downloads a listing's package and installs it into `root`.
 pub fn install(listing: &Listing, root: &Path) -> Result<crate::Extension, String> {
     let resp = agent().get(&listing.download_url).call().map_err(|e| format!("o download falhou: {e}"))?;
@@ -99,5 +130,6 @@ mod tests {
         assert_eq!(l.len(), 1);
         assert_eq!((l[0].id.as_str(), l[0].version.as_str(), l[0].verified), ("esbenp.prettier-vscode", "12.4.0", true));
         assert_eq!(encode("a b/ç"), "a%20b%2F%C3%A7");
+        assert!(is_newer("1.10.0", "1.9.3") && is_newer("2.0.0", "2.0.0-beta") && !is_newer("1.0", "1.0.0") && !is_newer("0.9.9", "1.0.0"));
     }
 }

@@ -1183,6 +1183,9 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
             } else if e.has_code {
                 chips.push("código não roda".into());
             }
+            if let Some(l) = wb.market.updates.get(&e.id.to_lowercase()) {
+                chips.push(format!("atualização: v{}", l.version));
+            }
             ui.painter().text(
                 pos2(x, r.min.y + 48.0),
                 Align2::LEFT_CENTER,
@@ -1240,10 +1243,13 @@ fn registry_results(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette) {
             pal.desc,
         );
         let busy = wb.market.installing.as_deref() == Some(l.id.as_str());
-        let (label, enabled) = if installed.contains(&l.id.to_lowercase()) {
-            ("Instalada", false)
-        } else if busy {
+        let has_update = wb.market.updates.contains_key(&l.id.to_lowercase());
+        let (label, enabled) = if busy {
             ("Baixando...", false)
+        } else if has_update {
+            ("Atualizar", wb.market.installing.is_none())
+        } else if installed.contains(&l.id.to_lowercase()) {
+            ("Instalada", false)
         } else {
             ("Instalar", wb.market.installing.is_none())
         };

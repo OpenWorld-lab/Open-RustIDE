@@ -289,6 +289,7 @@ impl Workbench {
                     range: None,
                     sort_text: s("sortText"),
                     filter_text: s("filterText"),
+                    snippet: i["snippet"] == true,
                 }
             })
             .filter(|i| !i.label.is_empty())
@@ -303,6 +304,8 @@ impl Workbench {
         self.ext_host = None;
         self.ext_host_tried = false;
         self.extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
+        self.snippet_cache.clear();
+        self.keybindings = super::load_keybindings(&self.extensions);
     }
 
     /// Asks for a `.vsix` file and installs it (Extensions › Install from VSIX...).

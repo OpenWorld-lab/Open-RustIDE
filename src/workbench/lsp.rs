@@ -201,8 +201,10 @@ impl Workbench {
             }
             LspEvent::Completion { path, items } => {
                 let Some(id) = self.find_doc_by_path(&path).or(self.active_doc_id()) else { return };
-                // Items extensions already gave for this request join the server's.
+                // Items extensions already gave for this request join the server's, and snippets.
                 let mut items = items;
+                let lang = self.docs.get(&id).map(|d| d.language.clone()).unwrap_or_default();
+                items.extend(self.snippet_items(&lang));
                 if let Some((doc, ext)) = self.ext_host.as_ref().and_then(|h| h.completion.clone()) {
                     if doc == id {
                         items.extend(ext);
@@ -510,13 +512,15 @@ impl Workbench {
             }
         }
         // Without a server: words of the document (VS Code's wordBasedSuggestions).
+        let lang = self.docs.get(&id).map(|d| d.language.clone()).unwrap_or_default();
+        let snippets = self.snippet_items(&lang);
         let Some(d) = self.docs.get(&id) else { return };
         let anchor = self.word_prefix_start(id);
         let mut words: Vec<String> = d.ed.model.text().split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| w.len() > 2).map(String::from).collect();
         words.sort();
         words.dedup();
         let prefix: String = d.ed.model.line(anchor.line).chars().skip(anchor.col).take(d.ed.primary().head.col - anchor.col).collect();
-        let items: Vec<rustide_lsp::CompletionItem> = words
+        let mut items: Vec<rustide_lsp::CompletionItem> = words
             .into_iter()
             .filter(|w| *w != prefix)
             .map(|w| rustide_lsp::CompletionItem {
@@ -527,8 +531,10 @@ impl Workbench {
                 range: None,
                 sort_text: w.clone(),
                 filter_text: w,
+                snippet: false,
             })
             .collect();
+        items.extend(snippets);
         if prefix.is_empty() || items.is_empty() {
             self.completion = None;
             return;

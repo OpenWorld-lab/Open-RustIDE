@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 pub enum Msg {
     Search(String, Result<Vec<Listing>, String>),
     Installed(String, Result<Box<rustide_extensions::Extension>, String>),
+    Updates(Vec<Listing>),
 }
 
 #[derive(Default)]
@@ -23,6 +24,9 @@ pub struct Market {
     pub searching: bool,
     /// Extension being downloaded and installed.
     pub installing: Option<String>,
+    /// Newer releases of installed extensions, by lower-case id.
+    pub updates: std::collections::HashMap<String, Listing>,
+    updates_checked: bool,
     rx: Vec<Receiver<Msg>>,
 }
 
@@ -36,7 +40,30 @@ impl Workbench {
         }
     }
 
+    /// Looks for newer releases of the person's own installed extensions, once per session,
+    /// when the Extensions view is first opened.
+    fn market_check_updates(&mut self) {
+        if self.market.updates_checked || self.view != super::View::Extensions || !self.settings.bool("extensions.autoCheckUpdates", true) {
+            return;
+        }
+        self.market.updates_checked = true;
+        let root = rustide_config::paths::extensions_dir();
+        let own: Vec<(String, String)> = self.extensions.iter().filter(|e| e.path.starts_with(&root)).map(|e| (e.id.clone(), e.version.clone())).collect();
+        if own.is_empty() {
+            return;
+        }
+        let base = self.registry_url();
+        let (tx, rx) = channel();
+        self.market.rx.push(rx);
+        std::thread::spawn(move || {
+            let found =
+                own.into_iter().filter_map(|(id, v)| registry::latest(&base, &id).ok().flatten().filter(|l| registry::is_newer(&l.version, &v))).collect();
+            let _ = tx.send(Msg::Updates(found));
+        });
+    }
+
     pub fn market_tick(&mut self) {
+        self.market_check_updates();
         let q = self.ext_query.trim().to_string();
         if q != self.market.seen {
             self.market.seen = q.clone();
@@ -77,8 +104,12 @@ impl Workbench {
                         }
                     }
                 }
+                Msg::Updates(list) => {
+                    self.market.updates = list.into_iter().map(|l| (l.id.to_lowercase(), l)).collect();
+                }
                 Msg::Installed(id, r) => {
                     self.market.installing = None;
+                    self.market.updates.remove(&id.to_lowercase());
                     match r {
                         Ok(e) => {
                             self.restart_ext_host();
@@ -90,6 +121,11 @@ impl Workbench {
                 }
             }
         }
+    }
+
+    /// No search, update check or install is still running.
+    pub fn market_idle(&self) -> bool {
+        self.market.rx.is_empty() && (self.market.updates_checked || !self.settings.bool("extensions.autoCheckUpdates", true))
     }
 
     pub fn market_install(&mut self, l: Listing) {

@@ -22,6 +22,7 @@ pub mod quick_input;
 pub mod scm;
 pub mod settings_view;
 pub mod sidebar;
+pub mod snippets;
 pub mod style;
 
 use document::{detect_indentation, Document};
@@ -165,6 +166,7 @@ pub struct Workbench {
     pub ext_host_tried: bool,
     pub blame_rx: Option<std::sync::mpsc::Receiver<blame::BlameResult>>,
     pub market: marketplace::Market,
+    pub snippet_cache: std::collections::HashMap<String, Vec<rustide_lsp::CompletionItem>>,
     /// Diagnostics per file and source (a language server, an extension).
     pub diag_sources: std::collections::HashMap<PathBuf, std::collections::BTreeMap<String, Vec<rustide_lsp::Diagnostic>>>,
     /// Signature help shown while typing a call: (doc, line, help).
@@ -218,6 +220,15 @@ pub struct Workbench {
     pub file_undo: Vec<rustide_files::ops::FileOp>,
 }
 
+/// Defaults, then what extensions contribute, then the person's `keybindings.json`.
+fn load_keybindings(extensions: &[rustide_extensions::Extension]) -> Keybindings {
+    let mut k = Keybindings::load(&paths::user_keybindings_file());
+    for e in extensions {
+        k.add_contributed(&e.keybindings);
+    }
+    k
+}
+
 impl Workbench {
     pub fn new(ctx: &Context, folder: Option<PathBuf>, files: Vec<PathBuf>, shot: Option<(PathBuf, String)>) -> Workbench {
         let (screenshot, scene) = match shot {
@@ -225,8 +236,8 @@ impl Workbench {
             None => (None, String::new()),
         };
         let settings = Settings::load(folder.as_deref());
-        let keybindings = Keybindings::load(&paths::user_keybindings_file());
         let extensions = rustide_extensions::scan(&rustide_extensions::default_dirs());
+        let keybindings = load_keybindings(&extensions);
         let theme = Theme::default_dark();
         let pal = Palette::from_theme(&theme);
         let mut wb = Workbench {
@@ -303,6 +314,7 @@ impl Workbench {
             ext_host_tried: false,
             blame_rx: None,
             market: Default::default(),
+            snippet_cache: Default::default(),
             diag_sources: Default::default(),
             signature: None,
             symbols_doc: None,
@@ -944,6 +956,9 @@ impl Workbench {
                 d.disk_mtime = document::mtime(&path);
                 let lang = d.language.clone();
                 self.lsp.saved(&path, &lang);
+                if path.starts_with(snippets::user_dir()) {
+                    self.snippet_cache.clear();
+                }
                 if let Some(h) = self.ext_host.as_ref().filter(|h| h.alive) {
                     h.notify("didSave", serde_json::json!({ "path": path }));
                 }
@@ -954,7 +969,7 @@ impl Workbench {
                     self.pending_settings_apply = true;
                 }
                 if path == paths::user_keybindings_file() {
-                    self.keybindings = Keybindings::load(&path);
+                    self.keybindings = load_keybindings(&self.extensions);
                 }
                 if path.ends_with(".vscode/launch.json") || path.ends_with(".vscode\\launch.json") {
                     if let Some(f) = self.folder.clone() {
@@ -1365,9 +1380,11 @@ impl Workbench {
             !has && t.elapsed() < Duration::from_secs(180)
         });
         let debug_pending = self.shot_wait_debug.map(|t| !(self.debug.stopped() && !self.debug.variables.is_empty()) && t.elapsed() < Duration::from_secs(60));
-        let market_pending = self
-            .shot_wait_market
-            .map(|t| (self.market.searching || self.market.results.is_empty()) && self.market.error.is_none() && t.elapsed() < Duration::from_secs(30));
+        let market_pending = self.shot_wait_market.map(|t| {
+            (self.market.searching || self.market.results.is_empty() || !self.market_idle())
+                && self.market.error.is_none()
+                && t.elapsed() < Duration::from_secs(30)
+        });
         let mut ext_pending = None;
         if let Some((start, ran)) = self.shot_wait_ext {
             let first = self.ext_host.as_ref().and_then(|h| h.registered.iter().min().cloned());

@@ -36,6 +36,7 @@ pub const SKIP_SHELL: &[&str] = &[
 /// (id, palette title).
 pub const COMMANDS: &[(&str, &str)] = &[
     ("workbench.action.showCommands", "Mostrar todos os comandos"),
+    ("workbench.action.openSnippets", "Preferências: configurar snippets do usuário"),
     ("workbench.extensions.action.installVSIX", "Extensões: Instalar de um arquivo .vsix..."),
     ("workbench.action.quickOpen", "Ir para o arquivo..."),
     ("workbench.action.gotoLine", "Ir para a linha..."),
@@ -737,6 +738,7 @@ impl Workbench {
                 self.open_picker("Notificações", items);
             }
             "workbench.extensions.action.installVSIX" => self.install_vsix_dialog(),
+            "workbench.action.openSnippets" => self.open_user_snippets(),
             "_extensions.uninstall" => {
                 if let Some(id) = args.as_ref().and_then(|a| a.as_str()).map(String::from) {
                     self.uninstall_extension(&id);

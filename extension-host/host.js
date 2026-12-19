@@ -573,7 +573,8 @@ async function provideCompletion(doc, pos) {
           label,
           kind: (it.kind ?? 0) + 1,
           detail: it.detail || (typeof it.label === 'object' && it.label.description) || '',
-          insertText: it.insertText === undefined ? label : snippetText(it.insertText),
+          insertText: it.insertText === undefined ? label : typeof it.insertText === 'string' ? it.insertText : it.insertText.value,
+          snippet: it.insertText instanceof SnippetString,
           sortText: it.sortText || label,
           filterText: it.filterText || label,
         });

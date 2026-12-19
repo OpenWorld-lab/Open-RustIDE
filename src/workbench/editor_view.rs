@@ -1256,10 +1256,66 @@ fn accept_completion(doc: &mut super::document::Document, item: &CompletionItem,
     };
     let a = doc.ed.model.offset_of(start);
     let b = doc.ed.model.offset_of(end);
-    let text = item.insert_text.replace("$0", "");
+    let (text, field) = if item.snippet {
+        insert_snippet_text(doc, start.line, &item.insert_text)
+    } else {
+        let n = item.insert_text.chars().count();
+        (item.insert_text.clone(), (n, n))
+    };
     doc.ed.replace_ranges(vec![(a, b, text.clone())]);
-    let p = doc.ed.model.position_of(a + text.len());
-    doc.ed.set_cursor(p, false);
+    // Offsets are bytes; the first field is a char range inside the inserted text.
+    let byte = |c: usize| text.char_indices().nth(c).map(|(i, _)| i).unwrap_or(text.len());
+    let fs = doc.ed.model.position_of(a + byte(field.0));
+    let fe = doc.ed.model.position_of(a + byte(field.1));
+    doc.ed.set_cursor(fs, false);
+    if fe != fs {
+        doc.ed.set_cursor(fe, true);
+    }
+}
+
+/// Expands a snippet for insertion on `line`: later lines keep that line's indentation and
+/// tabs follow the document's indentation setting.
+pub fn insert_snippet_text(doc: &super::document::Document, line: usize, body: &str) -> (String, (usize, usize)) {
+    let indent: String = doc.ed.model.line(line).chars().take_while(|c| c.is_whitespace()).collect();
+    let unit = if doc.ed.options.insert_spaces { " ".repeat(doc.ed.options.tab_size) } else { "\t".into() };
+    let file = doc.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let var = |v: &str| match v {
+        "TM_FILENAME" => Some(file.clone()),
+        "TM_FILENAME_BASE" => Some(file.rsplit_once('.').map(|x| x.0.to_string()).unwrap_or(file.clone())),
+        "TM_LINE_NUMBER" => Some((line + 1).to_string()),
+        "TM_CURRENT_LINE" => Some(doc.ed.model.line(line)),
+        _ => None,
+    };
+    let (text, field) = rustide_text::snippet::expand(body, &var);
+    // Re-indent while keeping the field's char positions right.
+    let mut out = String::new();
+    let (mut fs, mut fe) = field;
+    for (n, ch) in text.chars().enumerate() {
+        let added_before = out.chars().count() as isize - n as isize;
+        if n == field.0 {
+            fs = (n as isize + added_before) as usize;
+        }
+        if n == field.1 {
+            fe = (n as isize + added_before) as usize;
+        }
+        match ch {
+            '\t' => out.push_str(&unit),
+            '\n' => {
+                out.push('\n');
+                out.push_str(&indent);
+            }
+            c => out.push(c),
+        }
+    }
+    let total = text.chars().count();
+    let extra = out.chars().count() as isize - total as isize;
+    if field.0 >= total {
+        fs = (field.0 as isize + extra) as usize;
+    }
+    if field.1 >= total {
+        fe = (field.1 as isize + extra) as usize;
+    }
+    (out, (fs, fe))
 }
 
 fn completion_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
@@ -1581,5 +1637,32 @@ impl Workbench {
             }
             self.find_step(id, true);
         }
+    }
+}
+
+#[cfg(test)]
+mod snippet_tests {
+    use super::*;
+
+    #[test]
+    fn accepting_a_snippet_indents_and_selects_the_first_field() {
+        let mut doc = super::super::document::Document::new(1, Some("a.rs".into()), "    fn\n", "UTF-8", "rust");
+        doc.ed.options.insert_spaces = true;
+        doc.ed.options.tab_size = 4;
+        doc.ed.set_cursor(Position::new(0, 6), false);
+        let item = CompletionItem {
+            label: "fn".into(),
+            kind: 15,
+            detail: String::new(),
+            insert_text: "fn ${1:nome}() {\n\t$0\n}".into(),
+            range: None,
+            sort_text: String::new(),
+            filter_text: "fn".into(),
+            snippet: true,
+        };
+        accept_completion(&mut doc, &item, Position::new(0, 4));
+        assert_eq!(doc.ed.model.text(), "    fn nome() {\n        \n    }\n");
+        let s = doc.ed.primary();
+        assert_eq!((s.anchor, s.head), (Position::new(0, 7), Position::new(0, 11)));
     }
 }

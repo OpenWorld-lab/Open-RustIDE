@@ -50,6 +50,8 @@ pub struct CompletionItem {
     pub range: Option<Range>,
     pub sort_text: String,
     pub filter_text: String,
+    /// `insert_text` uses snippet syntax (`$1`, `${1:x}`), expanded when accepted.
+    pub snippet: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -317,7 +319,7 @@ impl LspClient {
                 "textDocument": {
                     "synchronization": {"didSave": true, "dynamicRegistration": false},
                     "hover": {"contentFormat": ["markdown", "plaintext"]},
-                    "completion": {"completionItem": {"snippetSupport": false, "documentationFormat": ["markdown", "plaintext"]}},
+                    "completion": {"completionItem": {"snippetSupport": true, "documentationFormat": ["markdown", "plaintext"]}},
                     "definition": {"linkSupport": true},
                     "references": {},
                     "formatting": {},
@@ -590,6 +592,7 @@ impl LspClient {
                                             filter_text: it["filterText"].as_str().unwrap_or(&label).to_string(),
                                             insert_text,
                                             range: range_v,
+                                            snippet: it["insertTextFormat"].as_u64() == Some(2),
                                             label,
                                         }
                                     })

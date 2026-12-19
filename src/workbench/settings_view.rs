@@ -325,9 +325,19 @@ pub fn extension_details(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: 
         ui.label(RichText::new(state).color(pal.desc));
         if e.path.starts_with(rustide_config::paths::extensions_dir()) {
             ui.add_space(6.0);
-            if ui.button("Desinstalar").clicked() {
-                wb.actions.push(super::Action::Run("_extensions.uninstall".into(), Some(Value::String(e.id.clone()))));
-            }
+            let update = wb.market.updates.get(&e.id.to_lowercase()).cloned();
+            ui.horizontal(|ui| {
+                if let Some(l) = update {
+                    let busy = wb.market.installing.is_some();
+                    let label = if busy { "Baixando...".to_string() } else { format!("Atualizar para v{}", l.version) };
+                    if ui.add_enabled(!busy, egui::Button::new(label)).clicked() {
+                        wb.market_install(l);
+                    }
+                }
+                if ui.button("Desinstalar").clicked() {
+                    wb.actions.push(super::Action::Run("_extensions.uninstall".into(), Some(Value::String(e.id.clone()))));
+                }
+            });
         }
         ui.add_space(12.0);
         if !e.themes.is_empty() {
