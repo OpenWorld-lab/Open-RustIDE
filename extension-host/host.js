@@ -455,8 +455,69 @@ const CompletionItemKind = Object.fromEntries(
   ['Text', 'Method', 'Function', 'Constructor', 'Field', 'Variable', 'Class', 'Interface', 'Module', 'Property', 'Unit', 'Value', 'Enum', 'Keyword', 'Snippet', 'Color', 'File', 'Reference', 'Folder', 'EnumMember', 'Constant', 'Struct', 'Event', 'Operator', 'TypeParameter'].map((k, i) => [k, i])
 );
 
-// Language features extensions provide: completion and hover today.
-const providers = { completion: [], hover: [] };
+class Location {
+  constructor(uri, rangeOrPos) {
+    this.uri = uri;
+    this.range = rangeOrPos instanceof Position ? new Range(rangeOrPos, rangeOrPos) : rangeOrPos;
+  }
+}
+
+const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 };
+
+class Diagnostic {
+  constructor(range, message, severity = DiagnosticSeverity.Error) {
+    this.range = range;
+    this.message = message;
+    this.severity = severity;
+    this.source = '';
+    this.code = '';
+  }
+}
+
+function wireRange(r) {
+  return { start: { line: r.start.line, character: r.start.character }, end: { line: r.end.line, character: r.end.character } };
+}
+
+let diagSeq = 0;
+function createDiagnosticCollection(name) {
+  const owner = name || `diagnosticos${++diagSeq}`;
+  const paths = new Map();
+  const send = (p, list) =>
+    notify('diagnostics', {
+      owner,
+      path: p,
+      items: list.map((d) => ({ range: wireRange(d.range), message: String(d.message), severity: d.severity ?? 0, source: d.source || owner, code: d.code === undefined ? '' : String(typeof d.code === 'object' ? d.code.value : d.code) })),
+    });
+  return {
+    name: owner,
+    set(uri, list) {
+      const entries = Array.isArray(uri) ? uri : [[uri, list]];
+      for (const [u, l] of entries) {
+        paths.set(u.fsPath, l || []);
+        send(u.fsPath, l || []);
+      }
+    },
+    delete(uri) {
+      paths.delete(uri.fsPath);
+      send(uri.fsPath, []);
+    },
+    clear() {
+      for (const p of paths.keys()) send(p, []);
+      paths.clear();
+    },
+    get: (uri) => paths.get(uri.fsPath),
+    has: (uri) => paths.has(uri.fsPath),
+    forEach(cb) {
+      for (const [p, l] of paths) cb(Uri.file(p), l, this);
+    },
+    dispose() {
+      this.clear();
+    },
+  };
+}
+
+// Language features extensions provide.
+const providers = { completion: [], hover: [], definition: [], formatting: [] };
 
 function selectorMatches(selector, doc) {
   const list = Array.isArray(selector) ? selector : [selector];
@@ -482,11 +543,12 @@ function register(kind, selector, provider) {
 const languages = {
   registerCompletionItemProvider: (selector, provider) => register('completion', selector, provider),
   registerHoverProvider: (selector, provider) => register('hover', selector, provider),
+  registerDefinitionProvider: (selector, provider) => register('definition', selector, provider),
+  registerDocumentFormattingEditProvider: (selector, provider) => register('formatting', selector, provider),
   match: (selector, doc) => (selectorMatches(selector, doc) ? 10 : 0),
   getLanguages: () => Promise.resolve([...new Set([...documents.values()].map((d) => d.languageId))]),
-  createDiagnosticCollection(name) {
-    return { name, set() {}, delete() {}, clear() {}, forEach() {}, get() {}, has: () => false, dispose() {} };
-  },
+  createDiagnosticCollection,
+
 };
 
 const noToken = { isCancellationRequested: false, onCancellationRequested: () => new Disposable(() => {}) };
@@ -521,6 +583,37 @@ async function provideCompletion(doc, pos) {
     }
   }
   return out;
+}
+
+async function provideDefinition(doc, pos) {
+  const out = [];
+  for (const { selector, provider } of providers.definition) {
+    if (!selectorMatches(selector, doc)) continue;
+    try {
+      const r = await provider.provideDefinition(doc, pos, noToken);
+      for (const l of !r ? [] : Array.isArray(r) ? r : [r]) {
+        const uri = l.targetUri || l.uri;
+        const range = l.targetSelectionRange || l.targetRange || l.range;
+        if (uri && range) out.push({ path: uri.fsPath, range: wireRange(range) });
+      }
+    } catch (e) {
+      log(e && e.stack ? e.stack : String(e));
+    }
+  }
+  return out;
+}
+
+async function provideFormatting(doc, options) {
+  for (const { selector, provider } of providers.formatting) {
+    if (!selectorMatches(selector, doc)) continue;
+    try {
+      const edits = await provider.provideDocumentFormattingEdits(doc, options, noToken);
+      if (edits && edits.length) return edits.map((e) => ({ range: wireRange(e.range), newText: e.newText }));
+    } catch (e) {
+      log(e && e.stack ? e.stack : String(e));
+    }
+  }
+  return [];
 }
 
 async function provideHover(doc, pos) {
@@ -794,6 +887,9 @@ const api = {
   CompletionItem,
   CompletionList,
   CompletionItemKind,
+  Location,
+  Diagnostic,
+  DiagnosticSeverity,
   EndOfLine: { LF: 1, CRLF: 2 },
   TextEditorRevealType: { Default: 0, InCenter: 1, InCenterIfOutsideViewport: 2, AtTop: 3 },
   commands,
@@ -967,6 +1063,16 @@ async function handle(msg) {
       case 'provideCompletion': {
         const doc = documents.get(path.resolve(params.path));
         reply(doc ? await provideCompletion(doc, new Position(params.line, params.character)) : []);
+        break;
+      }
+      case 'provideDefinition': {
+        const doc = documents.get(path.resolve(params.path));
+        reply(doc ? await provideDefinition(doc, new Position(params.line, params.character)) : []);
+        break;
+      }
+      case 'provideFormatting': {
+        const doc = documents.get(path.resolve(params.path));
+        reply(doc ? await provideFormatting(doc, { tabSize: params.tabSize, insertSpaces: params.insertSpaces }) : []);
         break;
       }
       case 'provideHover': {

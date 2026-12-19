@@ -157,23 +157,37 @@ impl Workbench {
         }
     }
 
-    fn on_lsp_event(&mut self, lang: &str, e: LspEvent) {
+    /// Stores one source's diagnostics for a file (a language server, an extension) and shows
+    /// all sources together in the editor and in Problems.
+    pub fn set_diagnostics(&mut self, path: &Path, source: &str, list: Vec<rustide_lsp::Diagnostic>) {
+        let key = std::fs::canonicalize(path).map(|p| rustide_git::strip_unc(&p)).unwrap_or_else(|_| path.to_path_buf());
+        let by_source = self.diag_sources.entry(key.clone()).or_default();
+        if list.is_empty() {
+            by_source.remove(source);
+        } else {
+            by_source.insert(source.to_string(), list);
+        }
+        let all: Vec<rustide_lsp::Diagnostic> = by_source.values().flatten().cloned().collect();
+        if by_source.is_empty() {
+            self.diag_sources.remove(&key);
+        }
+        if let Some(id) = self.find_doc_by_path(&key) {
+            self.docs.get_mut(&id).unwrap().diagnostics = all.clone();
+        }
+        if all.is_empty() {
+            self.problems.remove(&key);
+        } else {
+            self.problems.insert(key, all);
+        }
+    }
+
+    pub(super) fn on_lsp_event(&mut self, lang: &str, e: LspEvent) {
         match e {
             LspEvent::Ready { server } => {
                 self.lsp.ready.insert(lang.to_string());
                 self.log("Servidores de linguagem", &format!("{server} is ready ({lang})"));
             }
-            LspEvent::Diagnostics { path, diagnostics } => {
-                let key = std::fs::canonicalize(&path).map(|p| rustide_git::strip_unc(&p)).unwrap_or(path);
-                if let Some(id) = self.find_doc_by_path(&key) {
-                    self.docs.get_mut(&id).unwrap().diagnostics = diagnostics.clone();
-                }
-                if diagnostics.is_empty() {
-                    self.problems.remove(&key);
-                } else {
-                    self.problems.insert(key, diagnostics);
-                }
-            }
+            LspEvent::Diagnostics { path, diagnostics } => self.set_diagnostics(&path, &format!("lsp:{lang}"), diagnostics),
             LspEvent::Hover { text, .. } => {
                 if let Some(h) = &mut self.hover {
                     if !text.trim().is_empty() {
@@ -532,6 +546,10 @@ impl Workbench {
             (d.ed.options.tab_size, d.ed.options.insert_spaces)
         };
         let Some(cl) = self.lsp.client(&lang) else {
+            // Without a server, extensions may still go to a definition or format the file.
+            if matches!(what, "definition" | "format") && self.ext_provide(what, id, &lang, tab, spaces) {
+                return;
+            }
             self.status(&format!("Nenhum servidor de linguagem rodando para {lang}"));
             return;
         };

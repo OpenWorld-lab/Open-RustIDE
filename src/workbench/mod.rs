@@ -15,6 +15,7 @@ pub mod ext_host;
 mod file_icons_gen;
 pub mod icons;
 pub mod lsp;
+pub mod marketplace;
 pub mod outline;
 pub mod panel;
 pub mod quick_input;
@@ -163,6 +164,9 @@ pub struct Workbench {
     pub ext_host: Option<ext_host::ExtHost>,
     pub ext_host_tried: bool,
     pub blame_rx: Option<std::sync::mpsc::Receiver<blame::BlameResult>>,
+    pub market: marketplace::Market,
+    /// Diagnostics per file and source (a language server, an extension).
+    pub diag_sources: std::collections::HashMap<PathBuf, std::collections::BTreeMap<String, Vec<rustide_lsp::Diagnostic>>>,
     /// Signature help shown while typing a call: (doc, line, help).
     pub signature: Option<(u64, usize, rustide_lsp::SignatureHelp)>,
     pub hover_probe: Option<(u64, Position, Instant, egui::Pos2)>,
@@ -173,6 +177,8 @@ pub struct Workbench {
     shot_wait_debug: Option<Instant>,
     /// `extensoes` scene: when it started and whether the extension's command already ran.
     shot_wait_ext: Option<(Instant, Option<Instant>)>,
+    /// `loja` scene: waits for the registry's search results (it installs nothing).
+    shot_wait_market: Option<Instant>,
     frame: u64,
     shot_requested: bool,
     pub font_size: f32,
@@ -267,6 +273,7 @@ impl Workbench {
             shot_wait_lsp: None,
             shot_wait_debug: None,
             shot_wait_ext: None,
+            shot_wait_market: None,
             frame: 0,
             shot_requested: false,
             font_size: 14.0,
@@ -295,6 +302,8 @@ impl Workbench {
             ext_host: None,
             ext_host_tried: false,
             blame_rx: None,
+            market: Default::default(),
+            diag_sources: Default::default(),
             signature: None,
             symbols_doc: None,
             symbols_picker_pending: false,
@@ -386,6 +395,11 @@ impl Workbench {
             }
             // Waits for the language server's inlay hints before the shot (up to 3 minutes).
             "lsp" => self.shot_wait_lsp = Some(Instant::now()),
+            "loja" => {
+                self.view = View::Extensions;
+                self.ext_query = "prettier".into();
+                self.shot_wait_market = Some(Instant::now());
+            }
             // Waits for an extension to register a command, runs it, and shows its output.
             "extensoes" => {
                 self.panel_visible = true;
@@ -1162,6 +1176,7 @@ impl Workbench {
         self.lsp_tick();
         self.ext_host_tick();
         self.blame_tick();
+        self.market_tick();
         // Debugger.
         let dbg_events = self.debug.poll();
         for e in dbg_events {
@@ -1350,6 +1365,9 @@ impl Workbench {
             !has && t.elapsed() < Duration::from_secs(180)
         });
         let debug_pending = self.shot_wait_debug.map(|t| !(self.debug.stopped() && !self.debug.variables.is_empty()) && t.elapsed() < Duration::from_secs(60));
+        let market_pending = self
+            .shot_wait_market
+            .map(|t| (self.market.searching || self.market.results.is_empty()) && self.market.error.is_none() && t.elapsed() < Duration::from_secs(30));
         let mut ext_pending = None;
         if let Some((start, ran)) = self.shot_wait_ext {
             let first = self.ext_host.as_ref().and_then(|h| h.registered.iter().min().cloned());
@@ -1363,7 +1381,13 @@ impl Workbench {
                 (None, None) => start.elapsed() < Duration::from_secs(30),
             });
         }
-        if self.frame >= 120 && !self.shot_requested && lsp_pending != Some(true) && debug_pending != Some(true) && ext_pending != Some(true) {
+        if self.frame >= 120
+            && !self.shot_requested
+            && lsp_pending != Some(true)
+            && debug_pending != Some(true)
+            && ext_pending != Some(true)
+            && market_pending != Some(true)
+        {
             self.shot_requested = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }

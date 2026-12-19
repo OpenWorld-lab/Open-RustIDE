@@ -98,6 +98,7 @@ pub fn registry() -> Vec<SettingDef> {
             "cpp": ["clangd"],
             "json": ["vscode-json-language-server", "--stdio"]
         }, "Comando do servidor de cada linguagem."),
+        s!("extensions.registry.url", "https://open-vsx.org", "Registro aberto onde a busca de extensões procura e de onde baixa os pacotes."),
         s!(
             "extensions.runCode",
             "own",

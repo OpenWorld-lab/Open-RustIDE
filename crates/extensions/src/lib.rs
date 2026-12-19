@@ -245,6 +245,8 @@ pub fn default_dirs() -> Vec<(PathBuf, bool)> {
     v
 }
 
+pub mod registry;
+
 #[cfg(test)]
 mod tests {
     use super::*;

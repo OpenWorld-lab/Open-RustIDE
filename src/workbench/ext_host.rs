@@ -225,6 +225,31 @@ impl Workbench {
         }
     }
 
+    /// Asks extensions for a definition or a formatting of the document. False when the host
+    /// is not running, so the caller can say nothing can answer.
+    pub fn ext_provide(&mut self, what: &str, id: u64, lang: &str, tab: usize, spaces: bool) -> bool {
+        if !self.ext_host.as_ref().is_some_and(|h| h.alive) {
+            return false;
+        }
+        self.ext_sync_docs(true);
+        let Some(mut params) = self.ext_cursor(id) else { return false };
+        let h = self.ext_host.as_mut().unwrap();
+        match what {
+            "definition" => h.request("provideDefinition", params, &format!("definition:{lang}")),
+            _ => {
+                params["tabSize"] = json!(tab);
+                params["insertSpaces"] = json!(spaces);
+                h.request("provideFormatting", params, &format!("format:{id}"));
+            }
+        }
+        true
+    }
+
+    fn ext_range(v: &Value) -> rustide_lsp::Range {
+        let pos = |v: &Value| (v["line"].as_u64().unwrap_or(0) as usize, v["character"].as_u64().unwrap_or(0) as usize);
+        rustide_lsp::Range { start: pos(&v["start"]), end: pos(&v["end"]) }
+    }
+
     fn ext_cursor(&self, id: u64) -> Option<Value> {
         let d = self.docs.get(&id)?;
         let p = d.path.clone()?;
@@ -354,6 +379,30 @@ impl Workbench {
                             self.completion = Some(super::editor_view::Completion { doc, items, selected: 0, anchor, screen });
                         }
                     }
+                } else if let Some(lang) = what.strip_prefix("definition:") {
+                    let locs: Vec<rustide_lsp::Location> = v["result"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|l| Some(rustide_lsp::Location { path: PathBuf::from(l["path"].as_str()?), range: Self::ext_range(&l["range"]) }))
+                        .collect();
+                    if locs.is_empty() {
+                        self.status("Nenhuma definição encontrada");
+                    } else {
+                        self.on_lsp_event(lang, rustide_lsp::LspEvent::Definition(locs));
+                    }
+                } else if let Some(doc) = what.strip_prefix("format:").and_then(|s| s.parse::<u64>().ok()) {
+                    let edits: Vec<rustide_lsp::TextEdit> = v["result"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|e| rustide_lsp::TextEdit { range: Self::ext_range(&e["range"]), new_text: e["newText"].as_str().unwrap_or("").to_string() })
+                        .collect();
+                    if edits.is_empty() {
+                        self.status("Nada a formatar");
+                    } else {
+                        self.apply_lsp_edits(doc, &edits);
+                    }
                 } else if let Some(doc) = what.strip_prefix("hover:").and_then(|s| s.parse::<u64>().ok()) {
                     let text = v["result"].as_str().unwrap_or("").trim().to_string();
                     if let Some(h) = self.hover.as_mut().filter(|h| h.doc == doc && !text.is_empty()) {
@@ -461,6 +510,28 @@ impl Workbench {
                     self.log(&ch, text.trim_end());
                 }
             }
+            ("diagnostics", None) => {
+                let Some(path) = p["path"].as_str().map(PathBuf::from) else { return };
+                let list = p["items"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|d| rustide_lsp::Diagnostic {
+                        range: Self::ext_range(&d["range"]),
+                        severity: match d["severity"].as_u64() {
+                            Some(0) => rustide_lsp::Severity::Error,
+                            Some(1) => rustide_lsp::Severity::Warning,
+                            Some(2) => rustide_lsp::Severity::Information,
+                            _ => rustide_lsp::Severity::Hint,
+                        },
+                        message: d["message"].as_str().unwrap_or("").to_string(),
+                        source: d["source"].as_str().unwrap_or("").to_string(),
+                        code: d["code"].as_str().unwrap_or("").to_string(),
+                        raw: d.clone(),
+                    })
+                    .collect();
+                self.set_diagnostics(&path, &format!("ext:{}", p["owner"].as_str().unwrap_or("")), list);
+            }
             ("statusMessage", None) => self.status(p["text"].as_str().unwrap_or("")),
             ("activated", None) => {
                 let ext = p["id"].as_str().unwrap_or("?");
@@ -524,6 +595,10 @@ const vscode = require('vscode');
 exports.activate = (c) => {
   vscode.languages.registerCompletionItemProvider('rust', { provideCompletionItems: (doc, pos) => [new vscode.CompletionItem('println_ext', vscode.CompletionItemKind.Function), { label: doc.lineAt(pos.line).text.trim() }] });
   vscode.languages.registerHoverProvider({ language: 'rust' }, { provideHover: (doc, pos) => new vscode.Hover(new vscode.MarkdownString('palavra: ' + doc.getText(doc.getWordRangeAtPosition(pos)))) });
+  vscode.languages.registerDefinitionProvider('rust', { provideDefinition: (doc) => new vscode.Location(doc.uri, new vscode.Position(0, 3)) });
+  vscode.languages.registerDocumentFormattingEditProvider('rust', { provideDocumentFormattingEdits: (doc, o) => [vscode.TextEdit.replace(doc.lineAt(1).range, ' '.repeat(o.tabSize) + 'let total = 2;')] });
+  const diags = vscode.languages.createDiagnosticCollection('verif');
+  vscode.workspace.onDidOpenTextDocument((doc) => diags.set(doc.uri, [new vscode.Diagnostic(new vscode.Range(1, 8, 1, 13), 'nome curto', vscode.DiagnosticSeverity.Warning)]));
   vscode.commands.registerCommand('t.edit', () => vscode.window.activeTextEditor.edit((b) => b.insert(new vscode.Position(0, 0), '// ' + vscode.window.activeTextEditor.document.lineCount + '\n')));
 };
 "#;
@@ -531,6 +606,18 @@ exports.activate = (c) => {
         let path = dir.join("a.rs");
         assert!(wait(&p, |m| m["method"] == "registerCommand").is_some(), "the extension never activated");
         p.send(&json!({"jsonrpc": "2.0", "method": "didOpen", "params": {"path": path, "languageId": "rust", "version": 1, "text": "fn main() {\n    let total = 1;\n}"}})).unwrap();
+        let diag = wait(&p, |m| m["method"] == "diagnostics").expect("no diagnostics");
+        assert_eq!(diag["params"]["owner"], "verif");
+        assert_eq!(diag["params"]["items"][0]["message"], "nome curto");
+        assert_eq!(diag["params"]["items"][0]["severity"], 1);
+        assert_eq!(diag["params"]["items"][0]["range"]["start"], json!({"line": 1, "character": 8}));
+        p.send(&json!({"jsonrpc": "2.0", "id": 5, "method": "provideDefinition", "params": {"path": path, "line": 1, "character": 8}})).unwrap();
+        let def = wait(&p, |m| m["id"] == 5).expect("no definition");
+        assert_eq!(def["result"][0]["range"]["start"], json!({"line": 0, "character": 3}));
+        assert!(def["result"][0]["path"].as_str().unwrap().ends_with("a.rs"));
+        p.send(&json!({"jsonrpc": "2.0", "id": 6, "method": "provideFormatting", "params": {"path": path, "line": 0, "character": 0, "tabSize": 2, "insertSpaces": true}})).unwrap();
+        let fmt = wait(&p, |m| m["id"] == 6).expect("no formatting");
+        assert_eq!(fmt["result"][0]["newText"], "  let total = 2;");
         p.send(&json!({"jsonrpc": "2.0", "method": "activeEditor", "params": {"path": path, "selection": {"anchor": {"line": 1, "character": 8}, "active": {"line": 1, "character": 8}}}})).unwrap();
         p.send(&json!({"jsonrpc": "2.0", "id": 2, "method": "provideCompletion", "params": {"path": path, "line": 1, "character": 8}})).unwrap();
         let c = wait(&p, |m| m["id"] == 2).expect("no completion answer");

@@ -39,6 +39,6 @@ O trabalho anda em ciclos curtos: inspecionar, entender, achar o problema, plane
 
 O código das extensões já roda em Node.js, num processo separado (`extension-host/host.js`). A API coberta hoje: comandos, mensagens, barra de status, canais de saída, configurações, escolhas rápidas, caixa de texto e área de transferência. Falta:
 
-- Mais provedores de linguagem vindos de extensões: definição, formatação, ações de código e diagnósticos (conclusão e hover já funcionam).
+- Mais provedores vindos de extensões: ações de código, renomear, símbolos e lentes de código (conclusão, hover, definição, formatação e diagnósticos já funcionam).
 - Webviews, árvores de visualização próprias e controle de versão de extensões.
-- Buscar e instalar extensões de um registro aberto (de arquivo `.vsix` já funciona).
+- Atualizar extensões instaladas quando sair versão nova no registro.

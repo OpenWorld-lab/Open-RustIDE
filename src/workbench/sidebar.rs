@@ -1129,7 +1129,9 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
     let mut open = true;
     section(ui, &pal, &format!("INSTALADAS  ({})", list.len()), &mut open);
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        if list.is_empty() {
+        if list.is_empty() && !q.is_empty() {
+            empty_note(ui, &pal, "Nenhuma extensão instalada com esse nome.");
+        } else if list.is_empty() {
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.add_space(16.0);
@@ -1193,5 +1195,72 @@ fn extensions(wb: &mut Workbench, ui: &mut egui::Ui) {
                 wb.show_tab(super::Tab::Extension(e.id.clone()), true);
             }
         }
+        if !q.trim().is_empty() {
+            registry_results(wb, ui, &pal);
+        }
     });
+}
+
+/// Results of the open registry for the search box, each with its Install button.
+fn registry_results(wb: &mut Workbench, ui: &mut egui::Ui, pal: &Palette) {
+    let mut open = true;
+    let n = wb.market.results.len();
+    section(ui, pal, &format!("OPEN VSX  ({n})"), &mut open);
+    let note = if wb.market.searching {
+        Some("Buscando...".to_string())
+    } else if let Some(e) = &wb.market.error {
+        Some(e.clone())
+    } else if wb.ext_query.trim().chars().count() < 2 {
+        Some("Digite ao menos 2 letras para buscar no registro.".into())
+    } else if n == 0 && !wb.market.searched.is_empty() {
+        Some("Nada encontrado no registro.".into())
+    } else {
+        None
+    };
+    if let Some(t) = note {
+        empty_note(ui, pal, &t);
+    }
+    let installed: std::collections::HashSet<String> = wb.extensions.iter().map(|e| e.id.to_lowercase()).collect();
+    let mut install = None;
+    for l in wb.market.results.clone() {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 62.0), Sense::hover());
+        let x = r.min.x + 14.0;
+        let right = r.max.x - 12.0;
+        let btn = Rect::from_min_size(pos2(right - 74.0, r.min.y + 17.0), vec2(74.0, 26.0));
+        let title = if l.verified { format!("{}  ✓", l.display_name) } else { l.display_name.clone() };
+        row_text(ui, x, r.min.y + 14.0, btn.min.x - 8.0, &title, FontId::proportional(13.5), pal.sidebar_fg);
+        row_text(ui, x, r.min.y + 31.0, btn.min.x - 8.0, &l.description, FontId::proportional(12.0), pal.desc);
+        row_text(
+            ui,
+            x,
+            r.min.y + 48.0,
+            btn.min.x - 8.0,
+            &format!("{}  ·  v{}  ·  {} downloads", l.id, l.version, super::marketplace::short_count(l.downloads)),
+            FontId::proportional(11.5),
+            pal.desc,
+        );
+        let busy = wb.market.installing.as_deref() == Some(l.id.as_str());
+        let (label, enabled) = if installed.contains(&l.id.to_lowercase()) {
+            ("Instalada", false)
+        } else if busy {
+            ("Baixando...", false)
+        } else {
+            ("Instalar", wb.market.installing.is_none())
+        };
+        // Painted by hand: `ui.put` would move the layout cursor up to the button.
+        let resp = ui.interact(btn, egui::Id::new(("registry-install", &l.id)), if enabled { Sense::click() } else { Sense::hover() });
+        let fill = match (enabled, resp.hovered()) {
+            (true, true) => pal.button_bg.gamma_multiply(0.85),
+            (true, false) => pal.button_bg,
+            _ => pal.surface,
+        };
+        ui.painter().rect_filled(btn, style::RADIUS_ROW, fill);
+        ui.painter().text(btn.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.0), if enabled { pal.button_fg } else { pal.desc });
+        if resp.clicked() {
+            install = Some(l.clone());
+        }
+    }
+    if let Some(l) = install {
+        wb.market_install(l);
+    }
 }
