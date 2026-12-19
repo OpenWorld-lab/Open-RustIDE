@@ -502,10 +502,15 @@ mod tests {
     fn wait(p: &Process, mut pick: impl FnMut(&Value) -> bool) -> Option<Value> {
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(20) {
-            if let Ok(Incoming::Message(m)) = p.rx.recv_timeout(Duration::from_millis(200)) {
-                if pick(&m) {
-                    return Some(m);
+            match p.rx.recv_timeout(Duration::from_millis(200)) {
+                Ok(Incoming::Message(m)) if pick(&m) => return Some(m),
+                Ok(Incoming::Message(m)) => eprintln!("host: {m}"),
+                Ok(Incoming::Stderr(s)) => eprintln!("host stderr: {s}"),
+                Ok(Incoming::Exited) => {
+                    eprintln!("host exited");
+                    return None;
                 }
+                Err(_) => {}
             }
         }
         None
@@ -546,34 +551,13 @@ exports.activate = (c) => {
     /// and the command's result comes back. Skipped where Node is not installed.
     #[test]
     fn host_runs_an_extension_command() {
-        let Some(node) = rustide_rpc::which("node") else { return };
-        let dir = std::env::temp_dir().join(format!("rustide-exthost-{}", std::process::id()));
-        let ext = dir.join("ext");
-        std::fs::create_dir_all(&ext).unwrap();
-        std::fs::write(dir.join("host.js"), HOST_JS).unwrap();
-        std::fs::write(
-            ext.join("main.js"),
-            "const vscode = require('vscode');\nexports.activate = (c) => { c.subscriptions.push(vscode.commands.registerCommand('t.soma', (a, b) => a + b)); };\n",
-        )
-        .unwrap();
-        let cmd = vec![node.to_string_lossy().into_owned(), dir.join("host.js").to_string_lossy().into_owned()];
-        let mut p = Process::spawn(&cmd, None).unwrap();
-        p.send(&json!({"jsonrpc": "2.0", "id": 1, "method": "init", "params": {"workspaceFolders": [], "settings": {},
-            "extensions": [{"id": "t.t", "path": ext, "main": ext.join("main.js"), "activationEvents": ["onStartupFinished"]}]}}))
-            .unwrap();
-        let mut registered = false;
-        let mut answer = None;
-        let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(20) && answer.is_none() {
-            let Ok(Incoming::Message(m)) = p.rx.recv_timeout(Duration::from_millis(200)) else { continue };
-            if m["method"] == "registerCommand" && !registered {
-                registered = true;
-                p.send(&json!({"jsonrpc": "2.0", "id": 2, "method": "executeCommand", "params": {"command": "t.soma", "args": [2, 3]}})).unwrap();
-            }
-            if m["id"] == 2 {
-                answer = Some(m["result"].clone());
-            }
+        let code = "const vscode = require('vscode');\nexports.activate = (c) => { c.subscriptions.push(vscode.commands.registerCommand('t.soma', (a, b) => a + b)); };\n";
+        let Some((mut p, dir)) = start("cmd", code) else { return };
+        let registered = wait(&p, |m| m["method"] == "registerCommand").is_some();
+        if registered {
+            p.send(&json!({"jsonrpc": "2.0", "id": 2, "method": "executeCommand", "params": {"command": "t.soma", "args": [2, 3]}})).unwrap();
         }
+        let answer = registered.then(|| wait(&p, |m| m["id"] == 2)).flatten().map(|m| m["result"].clone());
         p.kill();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(registered, "the extension never registered its command");
