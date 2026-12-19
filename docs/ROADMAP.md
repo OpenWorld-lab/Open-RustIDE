@@ -21,9 +21,11 @@ O trabalho anda em ciclos curtos: inspecionar, entender, achar o problema, plane
 
 ## Ciclo 3 — Desempenho medido
 
-- Benchmarks reproduzíveis em `benches/`: abrir, tempo até poder digitar, memória, arquivo de 100 MB, busca no projeto, digitação com o arquivo grande aberto.
+- Feito: benchmarks reproduzíveis (`examples/bench.rs`, `OPEN_RUSTIDE_TIMING`) e resultados em `docs/BENCHMARKS.md`. A medição achou e corrigiu a digitação lenta em arquivos grandes.
+- Falta medir: busca no projeto inteiro em disco e tempo de abertura a frio (após reiniciar).
 - Comparação com outros editores na mesma máquina e nas mesmas condições, com o método publicado. Nenhuma afirmação de "mais rápido" sem esse número.
-- Buffer em árvore balanceada se as medições mostrarem o gargalo.
+- Árvore de pedaços para tirar o custo linear de desfazer (≈ 120 µs em 10 MB) e o pico da compactação (16 ms).
+- Reduzir o primeiro quadro (≈ 290 ms, atlas de fontes).
 
 ## Ciclo 4 — Edição profissional
 

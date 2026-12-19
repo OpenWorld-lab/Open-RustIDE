@@ -11,7 +11,21 @@ mod workbench;
 use eframe::egui;
 use std::path::PathBuf;
 
+/// When the process started, for `OPEN_RUSTIDE_TIMING` (see docs/BENCHMARKS.md).
+pub static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// With `OPEN_RUSTIDE_TIMING=<file>`, appends `label=<ms since start>` to it.
+pub fn timing_mark(label: &str) {
+    if let (Ok(path), Some(start)) = (std::env::var("OPEN_RUSTIDE_TIMING"), START.get()) {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(f, "{label}={}", start.elapsed().as_millis());
+        }
+    }
+}
+
 fn main() -> eframe::Result<()> {
+    START.get_or_init(std::time::Instant::now);
     let mut args = std::env::args().skip(1);
     let mut screenshot: Option<PathBuf> = None;
     let mut size = [1400.0_f32, 860.0];

@@ -108,8 +108,32 @@ impl PieceTable {
         Piece { buf, start, len, lf: self.count_lf(buf, start, len) }
     }
 
-    fn invalidate(&mut self) {
-        *self.line_starts.borrow_mut() = None;
+    /// Keeps the line-start index right after inserting `text` at `offset`, instead of
+    /// throwing it away: lines after the edit move by the inserted length and each new line
+    /// feed adds a start. Rebuilding cost a full pass over the document per keystroke.
+    fn index_insert(&mut self, offset: usize, text: &str) {
+        let Some(v) = self.line_starts.get_mut().as_mut() else { return };
+        let at = v.partition_point(|&s| s <= offset);
+        let n = text.len();
+        for s in &mut v[at..] {
+            *s += n;
+        }
+        let new: Vec<usize> = text.bytes().enumerate().filter(|(_, b)| *b == b'\n').map(|(i, _)| offset + i + 1).collect();
+        if !new.is_empty() {
+            v.splice(at..at, new);
+        }
+    }
+
+    /// Same for deleting `start..end`: starts whose line feed was deleted go away.
+    fn index_delete(&mut self, start: usize, end: usize) {
+        let Some(v) = self.line_starts.get_mut().as_mut() else { return };
+        let lo = v.partition_point(|&s| s <= start);
+        let hi = v.partition_point(|&s| s <= end);
+        v.drain(lo..hi);
+        let n = end - start;
+        for s in &mut v[lo..] {
+            *s -= n;
+        }
     }
 
     /// Inserts `text` at byte `offset` (clamped to the document length).
@@ -157,7 +181,7 @@ impl PieceTable {
         }
         self.len += text.len();
         self.lf_total += new_lf;
-        self.invalidate();
+        self.index_insert(offset, text);
     }
 
     /// Deletes the byte range (clamped).
@@ -188,7 +212,7 @@ impl PieceTable {
         self.pieces = out;
         self.len -= end - start;
         self.lf_total = self.pieces.iter().map(|p| p.lf).sum();
-        self.invalidate();
+        self.index_delete(start, end);
     }
 
     pub fn replace(&mut self, range: Range<usize>, text: &str) {
@@ -313,6 +337,41 @@ mod tests {
         assert_eq!(t.line_count(), 4);
         assert_eq!(t.line(0), "bi");
         assert_eq!(t.line(1), "g");
+    }
+
+    #[test]
+    fn line_index_follows_random_edits() {
+        let mut t = PieceTable::new("um\ndois\n\ntrês\nquatro");
+        let mut seed = 99u64;
+        let mut rnd = |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % (n as u64 + 1)) as usize
+        };
+        for i in 0..3000 {
+            t.line_start(0); // keep the index alive so the incremental path runs
+            let len = t.len();
+            let text = t.text();
+            let mut a = rnd(len);
+            while !text.is_char_boundary(a) {
+                a -= 1;
+            }
+            if i % 3 == 0 && len > 0 {
+                let mut b = (a + rnd(6)).min(len);
+                while !text.is_char_boundary(b) {
+                    b += 1;
+                }
+                t.delete(a..b);
+            } else {
+                t.insert(a, ["x", "\n", "é\n\n", "ab"][i % 4]);
+            }
+            let fresh = PieceTable::new(&t.text());
+            assert_eq!(t.line_count(), fresh.line_count());
+            for l in 0..t.line_count() {
+                assert_eq!(t.line_start(l), fresh.line_start(l), "linha {l} após a edição {i}");
+            }
+        }
     }
 
     #[test]

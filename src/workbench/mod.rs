@@ -231,6 +231,7 @@ fn load_keybindings(extensions: &[rustide_extensions::Extension]) -> Keybindings
 
 impl Workbench {
     pub fn new(ctx: &Context, folder: Option<PathBuf>, files: Vec<PathBuf>, shot: Option<(PathBuf, String)>) -> Workbench {
+        crate::timing_mark("workbench_new");
         let (screenshot, scene) = match shot {
             Some((p, s)) => (Some(p), s),
             None => (None, String::new()),
@@ -1304,6 +1305,14 @@ pub fn key_name(k: Key) -> Option<String> {
 
 impl eframe::App for Workbench {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        // OPEN_RUSTIDE_TIMING=<file>: when the second frame starts the first one is on screen;
+        // append the time since the process started and the memory in use (benchmarks).
+        static FRAMES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        match FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) {
+            0 => crate::timing_mark("first_update"),
+            1 => crate::timing_mark("first_frame_ms"),
+            _ => {}
+        }
         self.frame += 1;
         if self.frame == 1 || self.pending_settings_apply {
             self.pending_settings_apply = false;
