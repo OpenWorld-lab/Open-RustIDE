@@ -455,6 +455,33 @@ const CompletionItemKind = Object.fromEntries(
   ['Text', 'Method', 'Function', 'Constructor', 'Field', 'Variable', 'Class', 'Interface', 'Module', 'Property', 'Unit', 'Value', 'Enum', 'Keyword', 'Snippet', 'Color', 'File', 'Reference', 'Folder', 'EnumMember', 'Constant', 'Struct', 'Event', 'Operator', 'TypeParameter'].map((k, i) => [k, i])
 );
 
+class CodeActionKind {
+  constructor(value) {
+    this.value = value;
+  }
+  append(part) {
+    return new CodeActionKind(this.value ? this.value + '.' + part : part);
+  }
+  contains(other) {
+    return this.value === '' || other.value === this.value || other.value.startsWith(this.value + '.');
+  }
+  intersects(other) {
+    return this.contains(other) || other.contains(this);
+  }
+}
+for (const [k, v] of Object.entries({ Empty: '', QuickFix: 'quickfix', Refactor: 'refactor', RefactorExtract: 'refactor.extract', RefactorInline: 'refactor.inline', RefactorRewrite: 'refactor.rewrite', Source: 'source', SourceOrganizeImports: 'source.organizeImports', SourceFixAll: 'source.fixAll' })) {
+  CodeActionKind[k] = new CodeActionKind(v);
+}
+
+class CodeAction {
+  constructor(title, kind) {
+    this.title = title;
+    this.kind = kind;
+    this.diagnostics = [];
+    this.isPreferred = false;
+  }
+}
+
 class Location {
   constructor(uri, rangeOrPos) {
     this.uri = uri;
@@ -517,7 +544,7 @@ function createDiagnosticCollection(name) {
 }
 
 // Language features extensions provide.
-const providers = { completion: [], hover: [], definition: [], formatting: [] };
+const providers = { completion: [], hover: [], definition: [], formatting: [], codeAction: [], rename: [] };
 
 function selectorMatches(selector, doc) {
   const list = Array.isArray(selector) ? selector : [selector];
@@ -545,6 +572,8 @@ const languages = {
   registerHoverProvider: (selector, provider) => register('hover', selector, provider),
   registerDefinitionProvider: (selector, provider) => register('definition', selector, provider),
   registerDocumentFormattingEditProvider: (selector, provider) => register('formatting', selector, provider),
+  registerCodeActionsProvider: (selector, provider) => register('codeAction', selector, provider),
+  registerRenameProvider: (selector, provider) => register('rename', selector, provider),
   match: (selector, doc) => (selectorMatches(selector, doc) ? 10 : 0),
   getLanguages: () => Promise.resolve([...new Set([...documents.values()].map((d) => d.languageId))]),
   createDiagnosticCollection,
@@ -602,6 +631,68 @@ async function provideDefinition(doc, pos) {
     }
   }
   return out;
+}
+
+async function provideCodeActions(doc, range, diagnostics, silent) {
+  const out = [];
+  const context = { diagnostics, only: undefined, triggerKind: silent ? 2 : 1 };
+  for (const { selector, provider } of providers.codeAction) {
+    if (!selectorMatches(selector, doc)) continue;
+    try {
+      const list = (await provider.provideCodeActions(doc, range, context, noToken)) || [];
+      for (let a of list) {
+        // A bare Command (title + command string) or a CodeAction (maybe resolved lazily).
+        if (typeof a.command === 'string') {
+          out.push({ title: a.title, kind: '', preferred: false, edits: [], command: { command: a.command, arguments: a.arguments || [] } });
+          continue;
+        }
+        if (!a.edit && !a.command && provider.resolveCodeAction) a = (await provider.resolveCodeAction(a, noToken)) || a;
+        out.push({
+          title: a.title,
+          kind: a.kind ? a.kind.value : '',
+          preferred: !!a.isPreferred,
+          edits: a.edit ? a.edit._edits.map(wireEdit) : [],
+          command: a.command ? { command: a.command.command, arguments: a.command.arguments || [] } : null,
+        });
+      }
+    } catch (e) {
+      log(e && e.stack ? e.stack : String(e));
+    }
+  }
+  return out;
+}
+
+async function prepareRename(doc, pos) {
+  for (const { selector, provider } of providers.rename) {
+    if (!selectorMatches(selector, doc)) continue;
+    try {
+      if (!provider.prepareRename) {
+        const r = doc.getWordRangeAtPosition(pos);
+        return r ? { range: wireRange(r), placeholder: doc.getText(r) } : null;
+      }
+      const r = await provider.prepareRename(doc, pos, noToken);
+      if (!r) return null;
+      const range = r instanceof Range ? r : r.range;
+      return { range: wireRange(range), placeholder: r.placeholder || doc.getText(range) };
+    } catch (e) {
+      // Throwing is how a provider says "this can't be renamed".
+      return { error: e && e.message ? e.message : String(e) };
+    }
+  }
+  return null;
+}
+
+async function provideRename(doc, pos, newName) {
+  for (const { selector, provider } of providers.rename) {
+    if (!selectorMatches(selector, doc)) continue;
+    try {
+      const edit = await provider.provideRenameEdits(doc, pos, newName, noToken);
+      if (edit) return edit._edits.map(wireEdit);
+    } catch (e) {
+      return { error: e && e.message ? e.message : String(e) };
+    }
+  }
+  return [];
 }
 
 async function provideFormatting(doc, options) {
@@ -882,6 +973,8 @@ const api = {
   Selection,
   TextEdit,
   WorkspaceEdit,
+  CodeAction,
+  CodeActionKind,
   SnippetString,
   MarkdownString,
   Hover,
@@ -1074,6 +1167,29 @@ async function handle(msg) {
       case 'provideFormatting': {
         const doc = documents.get(path.resolve(params.path));
         reply(doc ? await provideFormatting(doc, { tabSize: params.tabSize, insertSpaces: params.insertSpaces }) : []);
+        break;
+      }
+      case 'provideCodeActions': {
+        const doc = documents.get(path.resolve(params.path));
+        const r = params.range;
+        const range = new Range(new Position(r.start.line, r.start.character), new Position(r.end.line, r.end.character));
+        const diags = (params.diagnostics || []).map((x) => {
+          const d = new Diagnostic(new Range(new Position(x.range.start.line, x.range.start.character), new Position(x.range.end.line, x.range.end.character)), x.message || '', x.severity ?? 0);
+          d.source = x.source || '';
+          d.code = x.code ?? '';
+          return d;
+        });
+        reply(doc ? await provideCodeActions(doc, range, diags, !!params.silent) : []);
+        break;
+      }
+      case 'prepareRename': {
+        const doc = documents.get(path.resolve(params.path));
+        reply(doc ? await prepareRename(doc, new Position(params.line, params.character)) : null);
+        break;
+      }
+      case 'provideRename': {
+        const doc = documents.get(path.resolve(params.path));
+        reply(doc ? await provideRename(doc, new Position(params.line, params.character), params.newName) : []);
         break;
       }
       case 'provideHover': {

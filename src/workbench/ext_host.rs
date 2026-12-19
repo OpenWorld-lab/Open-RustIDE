@@ -236,12 +236,56 @@ impl Workbench {
         let h = self.ext_host.as_mut().unwrap();
         match what {
             "definition" => h.request("provideDefinition", params, &format!("definition:{lang}")),
+            "prepareRename" => h.request("prepareRename", params, &format!("prepareRename:{lang}")),
             _ => {
                 params["tabSize"] = json!(tab);
                 params["insertSpaces"] = json!(spaces);
                 h.request("provideFormatting", params, &format!("format:{id}"));
             }
         }
+        true
+    }
+
+    /// Rename through an extension (when no language server is running).
+    pub fn ext_rename(&mut self, id: u64, lang: &str, new_name: &str) {
+        let Some((_, at)) = self.rename_at.take() else { return };
+        if !self.ext_host.as_ref().is_some_and(|h| h.alive) {
+            self.status(&format!("Nenhum servidor de linguagem rodando para {lang}"));
+            return;
+        }
+        self.ext_sync_docs(true);
+        let Some(d) = self.docs.get(&id) else { return };
+        let Some(p) = d.path.clone() else { return };
+        let c16 = rustide_rpc::char_to_utf16(&d.ed.model.line(at.line), at.col);
+        let params = json!({"path": p, "line": at.line, "character": c16, "newName": new_name});
+        self.ext_host.as_mut().unwrap().request("provideRename", params, "rename");
+    }
+
+    /// Code actions from extensions for a range (when no language server is running).
+    pub fn ext_code_actions(&mut self, id: u64, start: (usize, usize), end: (usize, usize), silent: bool) -> bool {
+        if !self.ext_host.as_ref().is_some_and(|h| h.alive) {
+            return false;
+        }
+        self.ext_sync_docs(true);
+        let Some(d) = self.docs.get(&id) else { return false };
+        let Some(p) = d.path.clone() else { return false };
+        let wire = |(l, c): (usize, usize)| json!({"line": l, "character": c});
+        let diags: Vec<Value> = d
+            .diagnostics
+            .iter()
+            .filter(|x| x.range.start.0 <= end.0 && x.range.end.0 >= start.0)
+            .map(|x| {
+                let sev = match x.severity {
+                    rustide_lsp::Severity::Error => 0,
+                    rustide_lsp::Severity::Warning => 1,
+                    rustide_lsp::Severity::Information => 2,
+                    rustide_lsp::Severity::Hint => 3,
+                };
+                json!({"range": {"start": wire(x.range.start), "end": wire(x.range.end)}, "message": x.message, "severity": sev, "source": x.source})
+            })
+            .collect();
+        let params = json!({"path": p, "range": {"start": wire(start), "end": wire(end)}, "diagnostics": diags, "silent": silent});
+        self.ext_host.as_mut().unwrap().request("provideCodeActions", params, &format!("codeActions:{}:{}", silent, p.display()));
         true
     }
 
@@ -259,6 +303,12 @@ impl Workbench {
 
     /// Edits an extension asked for, in UTF-16 columns like the language server's.
     fn ext_apply_edits(&mut self, edits: &Value) -> usize {
+        let files = Self::ext_files(edits);
+        self.apply_workspace_edit(files)
+    }
+
+    /// Wire edits (`[{path, range, newText}]`) grouped by file.
+    fn ext_files(edits: &Value) -> Vec<(PathBuf, Vec<rustide_lsp::TextEdit>)> {
         let mut files: Vec<(PathBuf, Vec<rustide_lsp::TextEdit>)> = Vec::new();
         for e in edits.as_array().into_iter().flatten() {
             let Some(p) = e["path"].as_str().map(PathBuf::from) else { continue };
@@ -272,7 +322,7 @@ impl Workbench {
                 None => files.push((p, vec![edit])),
             }
         }
-        self.apply_workspace_edit(files)
+        files
     }
 
     fn ext_completion_items(v: &Value) -> Vec<rustide_lsp::CompletionItem> {
@@ -381,6 +431,44 @@ impl Workbench {
                             let screen = self.cursor_screen.unwrap_or_default();
                             self.completion = Some(super::editor_view::Completion { doc, items, selected: 0, anchor, screen });
                         }
+                    }
+                } else if let Some(rest) = what.strip_prefix("codeActions:") {
+                    let (silent, path) = rest.split_once(':').unwrap_or(("false", ""));
+                    let actions: Vec<rustide_lsp::CodeAction> = v["result"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|a| rustide_lsp::CodeAction {
+                            title: a["title"].as_str().unwrap_or("").to_string(),
+                            kind: a["kind"].as_str().unwrap_or("").to_string(),
+                            preferred: a["preferred"] == true,
+                            edit: Self::ext_files(&a["edits"]),
+                            // Marked so applying runs it in the extension host, not a server.
+                            command: a["command"]
+                                .is_object()
+                                .then(|| json!({"ext": true, "command": a["command"]["command"], "arguments": a["command"]["arguments"]})),
+                            raw: Value::Null,
+                        })
+                        .collect();
+                    let lang = self.active_doc().map(|d| d.language.clone()).unwrap_or_default();
+                    self.on_lsp_event(&lang, rustide_lsp::LspEvent::CodeActions { path: PathBuf::from(path), actions, silent: silent == "true" });
+                } else if what.starts_with("prepareRename:") {
+                    let r = &v["result"];
+                    if let Some(e) = r["error"].as_str() {
+                        self.status(e);
+                        self.rename_at = None;
+                    } else if r.is_null() {
+                        self.on_prepare_rename(std::path::Path::new(""), None);
+                    } else {
+                        let placeholder = r["placeholder"].as_str().map(String::from);
+                        self.on_prepare_rename(std::path::Path::new(""), Some((Self::ext_range(&r["range"]), placeholder)));
+                    }
+                } else if what == "rename" {
+                    if let Some(e) = v["result"]["error"].as_str() {
+                        self.status(e);
+                    } else {
+                        let files = Self::ext_files(&v["result"]);
+                        self.preview_rename(files);
                     }
                 } else if let Some(lang) = what.strip_prefix("definition:") {
                     let locs: Vec<rustide_lsp::Location> = v["result"]
@@ -633,6 +721,51 @@ exports.activate = (c) => {
         let e = wait(&p, |m| m["method"] == "applyEdit").expect("no edit request");
         assert_eq!(e["params"]["edits"][0]["newText"], "// 3\n");
         assert_eq!(e["params"]["edits"][0]["range"]["start"], json!({"line": 0, "character": 0}));
+        p.kill();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Code actions (with an edit and with a command) and rename from an extension.
+    #[test]
+    fn host_code_actions_and_rename() {
+        let code = r#"
+const vscode = require('vscode');
+exports.activate = (c) => {
+  vscode.languages.registerCodeActionsProvider('rust', { provideCodeActions: (doc, range, ctx) => {
+    const fix = new vscode.CodeAction('Trocar por total_geral', vscode.CodeActionKind.QuickFix);
+    fix.isPreferred = true;
+    fix.edit = new vscode.WorkspaceEdit();
+    fix.edit.replace(doc.uri, ctx.diagnostics[0].range, 'total_geral');
+    return [fix, { title: 'Contar', command: 't.contar', arguments: [1] }];
+  } });
+  vscode.languages.registerRenameProvider('rust', { provideRenameEdits: (doc, pos, name) => {
+    const e = new vscode.WorkspaceEdit();
+    e.replace(doc.uri, doc.getWordRangeAtPosition(pos), name);
+    return e;
+  } });
+  vscode.commands.registerCommand('t.pronto', () => 1);
+};
+"#;
+        let Some((mut p, dir)) = start("actions", code) else { return };
+        let path = dir.join("b.rs");
+        assert!(wait(&p, |m| m["method"] == "registerCommand").is_some(), "the extension never activated");
+        p.send(&json!({"jsonrpc": "2.0", "method": "didOpen", "params": {"path": path, "languageId": "rust", "version": 1, "text": "fn main() {\n    let total = 1;\n}"}})).unwrap();
+        let r = json!({"start": {"line": 1, "character": 8}, "end": {"line": 1, "character": 13}});
+        p.send(&json!({"jsonrpc": "2.0", "id": 7, "method": "provideCodeActions", "params": {"path": path, "range": r, "diagnostics": [{"range": r, "message": "nome", "severity": 1}]}})).unwrap();
+        let a = wait(&p, |m| m["id"] == 7).expect("no code actions")["result"].clone();
+        assert_eq!(a[0]["title"], "Trocar por total_geral");
+        assert_eq!((a[0]["kind"].as_str(), a[0]["preferred"].as_bool()), (Some("quickfix"), Some(true)));
+        assert_eq!(a[0]["edits"][0]["newText"], "total_geral");
+        assert_eq!(a[0]["edits"][0]["range"]["start"], json!({"line": 1, "character": 8}));
+        assert_eq!(a[1]["command"], json!({"command": "t.contar", "arguments": [1]}));
+        p.send(&json!({"jsonrpc": "2.0", "id": 8, "method": "prepareRename", "params": {"path": path, "line": 1, "character": 10}})).unwrap();
+        let pr = wait(&p, |m| m["id"] == 8).expect("no prepareRename")["result"].clone();
+        assert_eq!((pr["placeholder"].as_str(), pr["range"]["end"].clone()), (Some("total"), json!({"line": 1, "character": 13})));
+        p.send(&json!({"jsonrpc": "2.0", "id": 9, "method": "provideRename", "params": {"path": path, "line": 1, "character": 10, "newName": "soma"}}))
+            .unwrap();
+        let rn = wait(&p, |m| m["id"] == 9).expect("no rename")["result"].clone();
+        assert_eq!(rn[0]["newText"], "soma");
+        assert!(rn[0]["path"].as_str().unwrap().ends_with("b.rs"));
         p.kill();
         let _ = std::fs::remove_dir_all(&dir);
     }

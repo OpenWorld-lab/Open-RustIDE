@@ -123,6 +123,21 @@ pub fn workspace_edit(r: &Value) -> Vec<(PathBuf, Vec<TextEdit>)> {
     v
 }
 
+/// `prepareRename` answers with a Range, `{range, placeholder}`, `{defaultBehavior}` or null.
+pub fn prepare_rename(r: &Value) -> Option<(Range, Option<String>)> {
+    if r.is_null() {
+        return None;
+    }
+    if r.get("start").is_some() {
+        return Some((range(r), None));
+    }
+    if r.get("range").is_some() {
+        return Some((range(&r["range"]), r["placeholder"].as_str().map(String::from)));
+    }
+    // `defaultBehavior: true`: the client picks the word under the cursor.
+    r["defaultBehavior"].as_bool().filter(|b| *b).map(|_| (Range { start: (usize::MAX, 0), end: (usize::MAX, 0) }, None))
+}
+
 fn code_action(a: &Value) -> CodeAction {
     // A bare Command has `command` as a string; a CodeAction has it as an object.
     let command = if a["command"].is_string() { Some(a.clone()) } else { a.get("command").filter(|c| c.is_object()).cloned() };
@@ -181,7 +196,17 @@ pub enum LspEvent {
     CodeActions {
         path: PathBuf,
         actions: Vec<CodeAction>,
+        /// Asked in the background for the light bulb, not by the person.
+        silent: bool,
     },
+    /// Result of `textDocument/prepareRename`: where the symbol is and what to suggest;
+    /// `None` when nothing here can be renamed.
+    PrepareRename {
+        path: PathBuf,
+        result: Option<(Range, Option<String>)>,
+    },
+    /// The edits a rename would make, shown before they are applied.
+    RenameEdit(Vec<(PathBuf, Vec<TextEdit>)>),
     /// An action resolved with its edit, ready to apply.
     ResolvedAction(CodeAction),
     SignatureHelp(Option<SignatureHelp>),
@@ -233,7 +258,8 @@ enum Pending {
     Format(PathBuf),
     Rename,
     Symbols(PathBuf),
-    CodeActions(PathBuf),
+    CodeActions(PathBuf, bool),
+    PrepareRename(PathBuf),
     Resolve,
     Signature,
     Inlay(PathBuf),
@@ -323,7 +349,7 @@ impl LspClient {
                     "definition": {"linkSupport": true},
                     "references": {},
                     "formatting": {},
-                    "rename": {"prepareSupport": false},
+                    "rename": {"prepareSupport": true},
                     "documentSymbol": {"hierarchicalDocumentSymbolSupport": true},
                     "publishDiagnostics": {"relatedInformation": false},
                     "codeAction": {
@@ -422,18 +448,22 @@ impl LspClient {
         p["newName"] = json!(new_name);
         self.request("textDocument/rename", p, Pending::Rename);
     }
+    /// Asks whether the symbol at a position can be renamed, and its range.
+    pub fn prepare_rename(&mut self, path: &Path, line: usize, col16: usize) {
+        self.request("textDocument/prepareRename", Self::pos(path, line, col16), Pending::PrepareRename(path.to_path_buf()));
+    }
     pub fn document_symbols(&mut self, path: &Path) {
         self.request("textDocument/documentSymbol", json!({"textDocument": {"uri": path_to_uri(path)}}), Pending::Symbols(path.to_path_buf()));
     }
 
     /// Quick fixes and refactorings for a range, given the diagnostics that touch it.
-    pub fn code_actions(&mut self, path: &Path, start: (usize, usize), end: (usize, usize), diagnostics: Value) {
+    pub fn code_actions(&mut self, path: &Path, start: (usize, usize), end: (usize, usize), diagnostics: Value, silent: bool) {
         let p = json!({
             "textDocument": {"uri": path_to_uri(path)},
             "range": {"start": {"line": start.0, "character": start.1}, "end": {"line": end.0, "character": end.1}},
             "context": {"diagnostics": diagnostics}
         });
-        self.request("textDocument/codeAction", p, Pending::CodeActions(path.to_path_buf()));
+        self.request("textDocument/codeAction", p, Pending::CodeActions(path.to_path_buf(), silent));
     }
     /// Fills in the edit of an action that came without one.
     pub fn resolve_code_action(&mut self, raw: &Value) {
@@ -455,6 +485,11 @@ impl LspClient {
     pub fn document_highlight(&mut self, path: &Path, line: usize, col16: usize) {
         self.request("textDocument/documentHighlight", Self::pos(path, line, col16), Pending::Highlight(path.to_path_buf()));
     }
+    /// True if the server checks a position before renaming (`renameProvider.prepareProvider`).
+    pub fn supports_prepare_rename(&self) -> bool {
+        self.capabilities["renameProvider"]["prepareProvider"] == Value::Bool(true)
+    }
+
     /// True if the server said it supports `cap` (a key of its capabilities).
     pub fn supports(&self, cap: &str) -> bool {
         let v = &self.capabilities[cap];
@@ -604,10 +639,11 @@ impl LspClient {
                     Pending::Definition => out.push(LspEvent::Definition(locations(r))),
                     Pending::References => out.push(LspEvent::References(locations(r))),
                     Pending::Format(path) => out.push(LspEvent::Edits { path, edits: text_edits(r) }),
-                    Pending::Rename => out.push(LspEvent::WorkspaceEdit(workspace_edit(r))),
-                    Pending::CodeActions(path) => {
+                    Pending::Rename => out.push(LspEvent::RenameEdit(workspace_edit(r))),
+                    Pending::PrepareRename(path) => out.push(LspEvent::PrepareRename { path, result: prepare_rename(r) }),
+                    Pending::CodeActions(path, silent) => {
                         let actions = r.as_array().map(|a| a.iter().map(code_action).collect()).unwrap_or_default();
-                        out.push(LspEvent::CodeActions { path, actions });
+                        out.push(LspEvent::CodeActions { path, actions, silent });
                     }
                     Pending::Resolve => out.push(LspEvent::ResolvedAction(code_action(r))),
                     Pending::Signature => out.push(LspEvent::SignatureHelp(signature_help(r))),
@@ -669,6 +705,16 @@ pub fn completion_kind_label(kind: u64) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prepare_rename_shapes() {
+        let r = json!({"start": {"line": 2, "character": 4}, "end": {"line": 2, "character": 9}});
+        assert_eq!(prepare_rename(&r).map(|(r, p)| (r.start, r.end, p)), Some(((2, 4), (2, 9), None)));
+        let r = json!({"range": {"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 3}}, "placeholder": "abc"});
+        assert_eq!(prepare_rename(&r).map(|(r, p)| (r.start, p)), Some(((1, 0), Some("abc".into()))));
+        assert_eq!(prepare_rename(&json!({"defaultBehavior": true})).map(|(r, _)| r.start.0), Some(usize::MAX));
+        assert!(prepare_rename(&Value::Null).is_none());
+    }
 
     #[test]
     fn parses_signature_help_and_actions() {

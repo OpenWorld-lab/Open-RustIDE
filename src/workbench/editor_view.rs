@@ -353,6 +353,12 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
     let blink_on = blink_solid || (wb.last_activity.elapsed().as_millis() / style::CURSOR_BLINK_MS).is_multiple_of(2);
     let debug_line = wb.debug.current_location();
     let breakpoints = wb.docs.get(&id).and_then(|d| d.path.clone()).and_then(|p| wb.debug.breakpoints.get(&p).cloned()).unwrap_or_default();
+    // Light bulb on the cursor line: (line, has a quick fix).
+    let bulb = wb
+        .lightbulb
+        .as_ref()
+        .filter(|b| b.doc == id && !breakpoints.contains(&b.line))
+        .map(|b| (b.line, b.actions.iter().any(|a| a.kind.starts_with("quickfix") || a.preferred)));
     let mut actions: Vec<Action> = Vec::new();
     let Some(doc) = wb.docs.get(&id) else { return };
     let line_count = doc.ed.model.line_count();
@@ -420,7 +426,9 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
     if gutter.clicked() {
         if let Some(p) = gutter.interact_pointer_pos() {
             let line = pos_at(doc, p).line;
-            if p.x < lay.glyph_left + 18.0 {
+            if p.x < lay.glyph_left + 18.0 && bulb.is_some_and(|(l, _)| l == line) {
+                actions.push(Action::Run("_lightbulb.open".into(), None));
+            } else if p.x < lay.glyph_left + 18.0 {
                 actions.push(Action::Run("editor.debug.action.toggleBreakpoint".into(), Some(serde_json::json!({"line": line, "doc": id}))));
             } else {
                 // Clicking a line number selects the line.
@@ -769,6 +777,14 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             font.clone(),
             if is_cursor_line { pal.line_num_active } else { pal.line_num },
         );
+        // Light bulb: yellow with a quick fix, dimmer for refactorings only.
+        if let Some((_, fix)) = bulb.filter(|(l, _)| *l == line) {
+            let c = pos2(lay.glyph_left + 9.0, y + lh / 2.0 - 1.5);
+            let r = (lh * 0.22).min(4.5);
+            let color = if fix { Color32::from_rgb(0xff, 0xcc, 0x00) } else { Color32::from_rgb(0xff, 0xcc, 0x00).gamma_multiply(0.55) };
+            painter.circle_filled(c, r, color);
+            painter.rect_filled(Rect::from_center_size(pos2(c.x, c.y + r + 1.2), vec2(r * 0.9, 2.2)), 0.5, pal.line_num_active);
+        } else
         // Breakpoints and the current debug frame.
         if breakpoints.contains(&line) {
             painter.circle_filled(pos2(lay.glyph_left + 9.0, y + lh / 2.0), (lh * 0.28).min(5.0), pal.breakpoint);

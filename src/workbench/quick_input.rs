@@ -198,7 +198,14 @@ pub fn show(wb: &mut Workbench, ctx: &egui::Context) {
                         .frame(false)
                         .font(FontId::proportional(14.5))
                         .desired_width(f32::INFINITY)
-                        .hint_text(egui::RichText::new("Buscar arquivo pelo nome  ·  > comandos  ·  : linha  ·  @ símbolo").color(pal.desc))
+                        .hint_text(
+                            egui::RichText::new(if q.items.is_some() {
+                                "Digite para filtrar a lista"
+                            } else {
+                                "Buscar arquivo pelo nome  ·  > comandos  ·  : linha  ·  @ símbolo"
+                            })
+                            .color(pal.desc),
+                        )
                         .id(egui::Id::new("quick-text")),
                 );
                 ui.painter().hline(field.x_range(), field.max.y, Stroke::new(1.0_f32, pal.card_border));

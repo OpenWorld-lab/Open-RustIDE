@@ -161,6 +161,13 @@ pub struct Workbench {
     pub hover: Option<editor_view::Hover>,
     /// Actions from the last code action request, picked by index.
     pub code_actions: Vec<rustide_lsp::CodeAction>,
+    /// Actions available on the cursor line, shown as a light bulb in the gutter.
+    pub lightbulb: Option<Lightbulb>,
+    bulb_asked: Option<(u64, usize, u64)>,
+    bulb_since: Option<((u64, usize, u64), Instant)>,
+    /// Where a rename was asked (doc, position) and the edits waiting for confirmation.
+    pub rename_at: Option<(u64, Position)>,
+    pub pending_rename: Vec<(PathBuf, Vec<rustide_lsp::TextEdit>)>,
     pub diffs: std::collections::HashMap<u64, diff_view::DiffTab>,
     pub ext_host: Option<ext_host::ExtHost>,
     pub ext_host_tried: bool,
@@ -176,6 +183,8 @@ pub struct Workbench {
     pub explorer_selected: Option<PathBuf>,
     pub screenshot: Option<PathBuf>,
     shot_wait_lsp: Option<Instant>,
+    /// `acoes` / `renomear` scenes: (start, stage, scene) once the language server is ready.
+    shot_wait_code: Option<(Instant, u8, &'static str)>,
     shot_wait_debug: Option<Instant>,
     /// `extensoes` scene: when it started and whether the extension's command already ran.
     shot_wait_ext: Option<(Instant, Option<Instant>)>,
@@ -218,6 +227,13 @@ pub struct Workbench {
     timeline_cache: (Option<PathBuf>, String, Vec<rustide_git::Commit>),
     pub terminal_focus_request: bool,
     pub file_undo: Vec<rustide_files::ops::FileOp>,
+}
+
+pub struct Lightbulb {
+    pub doc: u64,
+    pub line: usize,
+    pub version: u64,
+    pub actions: Vec<rustide_lsp::CodeAction>,
 }
 
 /// Defaults, then what extensions contribute, then the person's `keybindings.json`.
@@ -283,6 +299,7 @@ impl Workbench {
             explorer_selected: None,
             screenshot,
             shot_wait_lsp: None,
+            shot_wait_code: None,
             shot_wait_debug: None,
             shot_wait_ext: None,
             shot_wait_market: None,
@@ -315,6 +332,11 @@ impl Workbench {
             ext_host_tried: false,
             blame_rx: None,
             market: Default::default(),
+            lightbulb: None,
+            bulb_asked: None,
+            bulb_since: None,
+            rename_at: None,
+            pending_rename: Vec::new(),
             snippet_cache: Default::default(),
             diag_sources: Default::default(),
             signature: None,
@@ -408,6 +430,15 @@ impl Workbench {
             }
             // Waits for the language server's inlay hints before the shot (up to 3 minutes).
             "lsp" => self.shot_wait_lsp = Some(Instant::now()),
+            "acoes" | "renomear" => {
+                // On the `n` of `let n: usize = line.chars()...` in detect_indentation.
+                if let Some(id) = self.active_doc_id() {
+                    if let Some(d) = self.docs.get_mut(&id) {
+                        d.ed.set_cursor(Position::new(63, 12), false);
+                    }
+                }
+                self.shot_wait_code = Some((Instant::now(), 0, if scene == "acoes" { "acoes" } else { "renomear" }));
+            }
             "loja" => {
                 self.view = View::Extensions;
                 self.ext_query = "prettier".into();
@@ -1193,6 +1224,7 @@ impl Workbench {
         self.ext_host_tick();
         self.blame_tick();
         self.market_tick();
+        self.lightbulb_tick();
         // Debugger.
         let dbg_events = self.debug.poll();
         for e in dbg_events {
@@ -1394,6 +1426,35 @@ impl Workbench {
                 && self.market.error.is_none()
                 && t.elapsed() < Duration::from_secs(30)
         });
+        let mut code_pending = None;
+        if let Some((start, stage, scene)) = self.shot_wait_code {
+            let ready = self.active_doc().is_some_and(|d| !d.inlay.is_empty());
+            let next = match (scene, stage) {
+                (_, 0) if ready => {
+                    if scene == "renomear" {
+                        self.start_rename();
+                    }
+                    Some(1)
+                }
+                ("acoes", 1) => self.lightbulb.as_ref().map(|b| b.actions.clone()).map(|a| {
+                    self.show_code_actions(a);
+                    2
+                }),
+                ("renomear", 1) if matches!(&self.dialog, Some(Dialog::Input { action, .. }) if action == "lspRename") => {
+                    self.dialog = None;
+                    self.do_rename("espacos_iniciais");
+                    Some(2)
+                }
+                ("renomear", 2) if !self.pending_rename.is_empty() => Some(3),
+                _ => None,
+            };
+            if let Some(n) = next {
+                self.shot_wait_code = Some((if n >= 2 { Instant::now() } else { start }, n, scene));
+            }
+            let (t, s, sc) = self.shot_wait_code.unwrap();
+            let done = (sc == "acoes" && s >= 2 || sc == "renomear" && s >= 3) && t.elapsed() > Duration::from_millis(600);
+            code_pending = Some(!done && start.elapsed() < Duration::from_secs(240));
+        }
         let mut ext_pending = None;
         if let Some((start, ran)) = self.shot_wait_ext {
             let first = self.ext_host.as_ref().and_then(|h| h.registered.iter().min().cloned());
@@ -1413,6 +1474,7 @@ impl Workbench {
             && debug_pending != Some(true)
             && ext_pending != Some(true)
             && market_pending != Some(true)
+            && code_pending != Some(true)
         {
             self.shot_requested = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));

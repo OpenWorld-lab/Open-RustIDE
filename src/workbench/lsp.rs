@@ -182,6 +182,10 @@ impl Workbench {
     }
 
     pub(super) fn on_lsp_event(&mut self, lang: &str, e: LspEvent) {
+        // The server's view changed (ready, new diagnostics or hints): ask about the bulb again.
+        if matches!(e, LspEvent::Ready { .. } | LspEvent::Diagnostics { .. } | LspEvent::InlayHints { .. }) {
+            self.bulb_asked = None;
+        }
         match e {
             LspEvent::Ready { server } => {
                 self.lsp.ready.insert(lang.to_string());
@@ -254,24 +258,19 @@ impl Workbench {
                 let n = self.apply_workspace_edit(files);
                 self.status(&format!("{n} alterações aplicadas"));
             }
-            LspEvent::CodeActions { mut actions, .. } => {
-                if actions.is_empty() {
-                    self.status("Nenhuma ação de código aqui");
+            LspEvent::CodeActions { actions, silent: true, .. } => {
+                // Only for the line the cursor is still on; source actions don't light the bulb.
+                let Some(key) = self.bulb_asked else { return };
+                let now = self.active_doc_id().and_then(|id| self.docs.get(&id).map(|d| (id, d.ed.primary().head.line, d.ed.model.version)));
+                if now != Some(key) {
                     return;
                 }
-                actions.sort_by_key(|a| !a.preferred);
-                let items = actions
-                    .iter()
-                    .enumerate()
-                    .map(|(i, a)| super::quick_input::PickItem {
-                        label: if a.preferred { format!("★ {}", a.title) } else { a.title.clone() },
-                        detail: action_kind_label(&a.kind).into(),
-                        action: Action::Run("editor.action.applyCodeAction".into(), Some(json!(i))),
-                    })
-                    .collect();
-                self.code_actions = actions;
-                self.open_picker("Ações de código", items);
+                let actions: Vec<_> = actions.into_iter().filter(|a| !a.kind.starts_with("source")).collect();
+                self.lightbulb = (!actions.is_empty()).then_some(super::Lightbulb { doc: key.0, line: key.1, version: key.2, actions });
             }
+            LspEvent::CodeActions { actions, .. } => self.show_code_actions(actions),
+            LspEvent::PrepareRename { path, result } => self.on_prepare_rename(&path, result),
+            LspEvent::RenameEdit(files) => self.preview_rename(files),
             LspEvent::ResolvedAction(a) => self.apply_code_action(a, true),
             LspEvent::SignatureHelp(s) => {
                 let at = self.active_doc_id().and_then(|id| self.docs.get(&id).map(|d| (id, d.ed.primary().head.line)));
@@ -394,9 +393,182 @@ impl Workbench {
         n
     }
 
+    /// F2: asks the server whether the symbol can be renamed (and what to suggest), then asks
+    /// for the new name. Without that check, it suggests the word under the cursor.
+    pub fn start_rename(&mut self) {
+        let Some(id) = self.active_doc_id() else { return };
+        self.flush_doc_to_lsp(id);
+        let Some(d) = self.docs.get(&id) else { return };
+        let at = d.ed.primary().head;
+        self.rename_at = Some((id, at));
+        let lang = d.language.clone();
+        let Some((p, _, l, c)) = self.lsp_pos(id) else { return };
+        match self.lsp.client(&lang) {
+            Some(cl) if cl.supports_prepare_rename() => cl.prepare_rename(&p, l, c),
+            Some(cl) if cl.supports("renameProvider") => self.ask_new_name(None),
+            _ => {
+                if !self.ext_provide("prepareRename", id, &lang, 0, false) {
+                    self.status(&format!("Nenhum servidor de linguagem rodando para {lang}"));
+                }
+            }
+        }
+    }
+
+    pub fn on_prepare_rename(&mut self, _path: &Path, result: Option<(rustide_lsp::Range, Option<String>)>) {
+        let Some((range, placeholder)) = result else {
+            self.status("Isto não pode ser renomeado");
+            self.rename_at = None;
+            return;
+        };
+        let text = placeholder.or_else(|| {
+            let (id, _) = self.rename_at?;
+            let d = self.docs.get(&id)?;
+            if range.start.0 == usize::MAX || range.start.0 != range.end.0 {
+                return None;
+            }
+            let line = d.ed.model.line(range.start.0);
+            let a = rustide_rpc::utf16_to_char(&line, range.start.1);
+            let b = rustide_rpc::utf16_to_char(&line, range.end.1);
+            Some(line.chars().skip(a).take(b.saturating_sub(a)).collect())
+        });
+        self.ask_new_name(text);
+    }
+
+    fn ask_new_name(&mut self, suggested: Option<String>) {
+        let word = self.active_doc().and_then(|d| d.ed.word_at_cursor()).map(|w| w.2);
+        let Some(name) = suggested.filter(|s| !s.is_empty()).or(word) else {
+            self.status("Coloque o cursor sobre um nome para renomear");
+            return;
+        };
+        self.dialog = Some(super::Dialog::Input { title: format!("Renomear '{name}' para"), value: name, action: "lspRename".into(), target: PathBuf::new() });
+    }
+
+    /// Sends the rename for the position where it was asked.
+    pub fn do_rename(&mut self, new_name: &str) {
+        let Some((id, at)) = self.rename_at.take() else { return };
+        let Some(d) = self.docs.get(&id) else { return };
+        let (Some(p), lang) = (d.path.clone(), d.language.clone()) else { return };
+        let c16 = rustide_rpc::char_to_utf16(&d.ed.model.line(at.line), at.col);
+        match self.lsp.client(&lang) {
+            Some(cl) => cl.rename(&p, at.line, c16, new_name),
+            None => {
+                self.rename_at = Some((id, at));
+                self.ext_rename(id, &lang, new_name);
+            }
+        }
+    }
+
+    /// Shows what a rename would change, line by line; Enter applies it, Esc drops it.
+    pub fn preview_rename(&mut self, files: Vec<(PathBuf, Vec<rustide_lsp::TextEdit>)>) {
+        let files: Vec<_> = files.into_iter().filter(|(_, e)| !e.is_empty()).collect();
+        let total: usize = files.iter().map(|(_, e)| e.len()).sum();
+        if total == 0 {
+            self.status("O renomear não mudou nada");
+            return;
+        }
+        if !self.settings.bool("editor.rename.preview", true) {
+            let n = self.apply_workspace_edit(files);
+            self.status(&format!("{n} alterações aplicadas"));
+            return;
+        }
+        let root = self.folder.clone();
+        let mut items = vec![super::quick_input::PickItem {
+            label: format!("Aplicar {total} alterações em {} arquivo(s)", files.len()),
+            detail: "Enter aplica · Esc cancela".into(),
+            action: Action::Run("_rename.apply".into(), None),
+        }];
+        for (path, edits) in &files {
+            let lines = self.file_lines(path);
+            let rel = root.as_ref().and_then(|r| path.strip_prefix(r).ok()).unwrap_or(path).to_string_lossy().replace('\\', "/");
+            for (line, before, after) in rename_preview_lines(&lines, edits) {
+                items.push(super::quick_input::PickItem {
+                    label: format!("{rel}:{}   {}", line + 1, after.trim()),
+                    detail: format!("antes: {}", before.trim()),
+                    action: Action::Run("_rename.apply".into(), None),
+                });
+            }
+        }
+        self.pending_rename = files;
+        self.open_picker("Prévia do renomear", items);
+    }
+
+    /// Text lines of a file, from the open document when there is one.
+    fn file_lines(&self, path: &Path) -> Vec<String> {
+        match self.find_doc_by_path(path) {
+            Some(id) => {
+                let m = &self.docs[&id].ed.model;
+                (0..m.line_count()).map(|l| m.line(l)).collect()
+            }
+            None => std::fs::read_to_string(path).map(|t| t.lines().map(String::from).collect()).unwrap_or_default(),
+        }
+    }
+
+    /// Lists actions in the picker, preferred first.
+    pub fn show_code_actions(&mut self, mut actions: Vec<rustide_lsp::CodeAction>) {
+        if actions.is_empty() {
+            self.status("Nenhuma ação de código aqui");
+            return;
+        }
+        actions.sort_by_key(|a| !a.preferred);
+        let items = actions
+            .iter()
+            .enumerate()
+            .map(|(i, a)| super::quick_input::PickItem {
+                label: if a.preferred { format!("★ {}", a.title) } else { a.title.clone() },
+                detail: action_kind_label(&a.kind).into(),
+                action: Action::Run("editor.action.applyCodeAction".into(), Some(json!(i))),
+            })
+            .collect();
+        self.code_actions = actions;
+        self.open_picker("Ações de código", items);
+    }
+
+    /// Asks the server, in the background, whether there are actions on the cursor line once the
+    /// cursor has rested there for a moment; the answer lights the bulb in the gutter.
+    pub fn lightbulb_tick(&mut self) {
+        let Some(id) = self.active_doc_id() else {
+            self.lightbulb = None;
+            return;
+        };
+        let Some(d) = self.docs.get(&id) else { return };
+        let key = (id, d.ed.primary().head.line, d.ed.model.version);
+        if self.lightbulb.as_ref().is_some_and(|b| (b.doc, b.line, b.version) != key) {
+            self.lightbulb = None;
+        }
+        if self.bulb_asked == Some(key) || !self.settings.bool("editor.lightbulb.enabled", true) {
+            return;
+        }
+        match self.bulb_since {
+            Some((k, t)) if k == key => {
+                if t.elapsed() < std::time::Duration::from_millis(400) {
+                    return;
+                }
+            }
+            _ => {
+                self.bulb_since = Some((key, std::time::Instant::now()));
+                return;
+            }
+        }
+        let lang = d.language.clone();
+        let supported = match self.lsp.client(&lang) {
+            Some(c) => c.supports("codeActionProvider"),
+            None => self.ext_host.as_ref().is_some_and(|h| h.alive),
+        };
+        if !supported {
+            return;
+        }
+        self.bulb_asked = Some(key);
+        self.code_actions_at(id, true);
+    }
+
     /// Asks for quick fixes and refactorings at the selection (Ctrl+.).
     pub fn request_code_actions(&mut self) {
-        let Some(id) = self.active_doc_id() else { return };
+        if let Some(id) = self.active_doc_id() {
+            self.code_actions_at(id, false);
+        }
+    }
+
+    fn code_actions_at(&mut self, id: u64, silent: bool) {
         self.flush_doc_to_lsp(id);
         let Some(d) = self.docs.get(&id) else { return };
         let Some(p) = d.path.clone() else { return };
@@ -406,9 +578,10 @@ impl Workbench {
         let (start, end) = ((a.line, c16(a)), (b.line, c16(b)));
         let diags: Vec<Value> = d.diagnostics.iter().filter(|x| x.range.start.0 <= b.line && x.range.end.0 >= a.line).map(|x| x.raw.clone()).collect();
         let lang = d.language.clone();
-        match self.lsp.client(&lang) {
-            Some(c) => c.code_actions(&p, start, end, Value::Array(diags)),
-            None => self.status(&format!("Nenhum servidor de linguagem rodando para {lang}")),
+        if let Some(c) = self.lsp.client(&lang) {
+            c.code_actions(&p, start, end, Value::Array(diags), silent);
+        } else if !self.ext_code_actions(id, start, end, silent) && !silent {
+            self.status(&format!("Nenhum servidor de linguagem rodando para {lang}"));
         }
     }
 
@@ -416,7 +589,7 @@ impl Workbench {
     pub fn apply_code_action(&mut self, a: rustide_lsp::CodeAction, resolved: bool) {
         let Some(lang) = self.active_doc().map(|d| d.language.clone()) else { return };
         if a.edit.is_empty() && a.command.is_none() {
-            if !resolved {
+            if !resolved && !a.raw.is_null() {
                 if let Some(c) = self.lsp.client(&lang) {
                     c.resolve_code_action(&a.raw);
                 }
@@ -427,7 +600,11 @@ impl Workbench {
             self.apply_workspace_edit(a.edit.clone());
         }
         if let Some(cmd) = &a.command {
-            if let Some(c) = self.lsp.client(&lang) {
+            if cmd["ext"] == true {
+                if let (Some(h), Some(name)) = (self.ext_host.as_mut(), cmd["command"].as_str()) {
+                    h.execute(name, Some(cmd["arguments"].clone()));
+                }
+            } else if let Some(c) = self.lsp.client(&lang) {
                 c.execute_command(cmd);
             }
         }
@@ -570,6 +747,33 @@ impl Workbench {
     }
 }
 
+/// For each line a set of edits touches: (line, text before, text after). Edits that span
+/// lines show the first line with the new text in place of the rest.
+pub fn rename_preview_lines(lines: &[String], edits: &[rustide_lsp::TextEdit]) -> Vec<(usize, String, String)> {
+    let mut by_line: std::collections::BTreeMap<usize, Vec<&rustide_lsp::TextEdit>> = Default::default();
+    for e in edits {
+        by_line.entry(e.range.start.0).or_default().push(e);
+    }
+    by_line
+        .into_iter()
+        .filter_map(|(l, mut es)| {
+            let before = lines.get(l)?.clone();
+            es.sort_by_key(|e| std::cmp::Reverse(e.range.start.1));
+            let mut after = before.clone();
+            for e in es {
+                let a = char_byte(&after, rustide_rpc::utf16_to_char(&after, e.range.start.1));
+                let b = if e.range.end.0 == l { char_byte(&after, rustide_rpc::utf16_to_char(&after, e.range.end.1)) } else { after.len() };
+                after.replace_range(a..b.max(a), &e.new_text);
+            }
+            Some((l, before, after))
+        })
+        .collect()
+}
+
+fn char_byte(s: &str, c: usize) -> usize {
+    s.char_indices().nth(c).map(|(i, _)| i).unwrap_or(s.len())
+}
+
 fn action_kind_label(kind: &str) -> &'static str {
     if kind.starts_with("quickfix") {
         "Correção rápida"
@@ -596,5 +800,18 @@ pub fn symbol_kind(k: u64) -> &'static str {
         14 => "constant",
         23 => "struct",
         _ => "symbol",
+    }
+}
+
+#[cfg(test)]
+mod rename_tests {
+    use super::*;
+
+    #[test]
+    fn preview_applies_every_edit_on_a_line() {
+        let lines = vec!["let n = 1;".to_string(), "x(n, n + é_n);".to_string()];
+        let e = |l, a, b| rustide_lsp::TextEdit { range: rustide_lsp::Range { start: (l, a), end: (l, b) }, new_text: "conta".into() };
+        let out = rename_preview_lines(&lines, &[e(0, 4, 5), e(1, 2, 3), e(1, 5, 6)]);
+        assert_eq!(out, vec![(0, "let n = 1;".into(), "let conta = 1;".into()), (1, "x(n, n + é_n);".into(), "x(conta, conta + é_n);".into())]);
     }
 }

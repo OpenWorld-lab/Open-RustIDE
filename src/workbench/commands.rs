@@ -209,7 +209,7 @@ impl Workbench {
             return;
         }
         if action == "lspRename" {
-            self.lsp_request("rename", Some(value.to_string()));
+            self.do_rename(value);
             return;
         }
         if action == "gitStash" {
@@ -600,14 +600,15 @@ impl Workbench {
                     self.apply_code_action(a, false);
                 }
             }
-            "editor.action.rename" => {
-                if let Some(w) = self.active_doc().and_then(|d| d.ed.word_at_cursor()) {
-                    self.dialog = Some(super::Dialog::Input {
-                        title: format!("Renomear '{}' para", w.2),
-                        value: w.2,
-                        action: "lspRename".into(),
-                        target: PathBuf::new(),
-                    });
+            "editor.action.rename" => self.start_rename(),
+            "_rename.apply" => {
+                let files = std::mem::take(&mut self.pending_rename);
+                let n = self.apply_workspace_edit(files);
+                self.status(&format!("{n} alterações aplicadas"));
+            }
+            "_lightbulb.open" => {
+                if let Some(b) = self.lightbulb.take() {
+                    self.show_code_actions(b.actions);
                 }
             }
             "editor.action.marker.next" | "editor.action.marker.prev" => {

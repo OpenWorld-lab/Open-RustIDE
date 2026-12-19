@@ -105,7 +105,7 @@ fn edits_symbols_and_shutdown() {
     assert_eq!(edits[0].new_text, "2", "the tab size reaches the server");
 
     c.rename(&f, 0, 0, "renamed");
-    let ws = wait(&mut c, |e| if let LspEvent::WorkspaceEdit(v) = e { Some(v) } else { None });
+    let ws = wait(&mut c, |e| if let LspEvent::RenameEdit(v) = e { Some(v) } else { None });
     assert_eq!(ws.len(), 1);
     assert_eq!(ws[0].1[0].new_text, "renamed");
 
