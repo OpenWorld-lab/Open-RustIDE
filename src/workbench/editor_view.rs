@@ -564,6 +564,7 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             Some((lvl - tab, a, b))
         })
         .flatten();
+    let cursor_line = if doc.ed.selections.len() == 1 { doc.ed.primary().head.line } else { usize::MAX };
     for line in first..last {
         let y = rect.min.y + line as f32 * lh - doc.scroll.y;
         let text = doc.ed.model.line(line);
@@ -712,10 +713,18 @@ pub fn doc_editor(wb: &mut Workbench, ui: &mut egui::Ui, rect: Rect, id: u64, gi
             job.append(&s, 0.0, fmt(c, it));
             i = j;
         }
+        let mut text_w = 0.0;
         if !chars.is_empty() || !hint_at.is_empty() {
             let galley = ui.fonts(|f| f.layout_job(job));
             let gy = y + (lh - galley.size().y) / 2.0;
+            text_w = galley.size().x;
             tp.galley(pos2(x0, gy), galley, pal.editor_fg);
+        }
+        // Blame of the cursor line, while the blame matches this version of the text.
+        if line == cursor_line && doc.blame.0 == doc.version() {
+            if let Some(b) = doc.blame.1.get(line).and_then(super::blame::label) {
+                tp.text(pos2(x0 + text_w + cw * 3.0, y + lh / 2.0), Align2::LEFT_CENTER, b, font.clone(), pal.inlay_fg);
+            }
         }
         // Diagnostics squiggles.
         for d in &doc.diagnostics {

@@ -469,7 +469,7 @@ fn outline_section(wb: &mut Workbench, ui: &mut egui::Ui, items: &[super::outlin
 }
 
 /// "há 3 dias" from a Unix time.
-fn relative_time(unix: i64) -> String {
+pub fn relative_time(unix: i64) -> String {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(unix);
     let s = (now - unix).max(0);
     let plural = |n: i64, one: &str, many: &str| format!("há {n} {}", if n == 1 { one } else { many });

@@ -141,6 +141,13 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("git.checkout", "Git: trocar de branch..."),
     ("git.branch", "Git: criar branch..."),
     ("git.openChange", "Git: ver alterações"),
+    ("git.stash", "Git: guardar alterações (stash)..."),
+    ("git.stashPop", "Git: recuperar stash e apagar..."),
+    ("git.stashApply", "Git: aplicar stash..."),
+    ("git.stashDrop", "Git: apagar stash..."),
+    ("git.merge", "Git: mesclar branch (merge)..."),
+    ("git.mergeAbort", "Git: cancelar merge"),
+    ("git.blame.toggleEditorDecoration", "Git: mostrar ou esconder o blame da linha"),
     ("explorer.newFile", "Arquivo: novo arquivo..."),
     ("explorer.newFolder", "Arquivo: nova pasta..."),
     ("workbench.action.quit", "Arquivo: sair"),
@@ -202,6 +209,11 @@ impl Workbench {
         }
         if action == "lspRename" {
             self.lsp_request("rename", Some(value.to_string()));
+            return;
+        }
+        if action == "gitStash" {
+            let msg = value.to_string();
+            self.scm.run_op("stash", move |r| r.stash_push(&msg));
             return;
         }
         if action == "gitBranch" {
@@ -872,6 +884,69 @@ impl Workbench {
                 if let Some(Value::String(b)) = args {
                     self.scm.run_op("checkout", move |r| r.checkout(&b).map(|_| String::new()));
                 }
+            }
+            "git.stash" => {
+                self.dialog = Some(super::Dialog::Input {
+                    title: "Mensagem do stash (opcional)".into(),
+                    value: String::new(),
+                    action: "gitStash".into(),
+                    target: PathBuf::new(),
+                })
+            }
+            "git.stashPop" | "git.stashApply" | "git.stashDrop" => {
+                let op = &cmd["git.stash".len()..].to_lowercase();
+                let list = self.scm.repo().map(|r| r.stash_list()).unwrap_or_default();
+                if list.is_empty() {
+                    self.notify(Severity::Info, "Não há nenhum stash.");
+                    return;
+                }
+                let items = list
+                    .into_iter()
+                    .map(|(i, m)| PickItem {
+                        label: m,
+                        detail: format!("stash@{{{i}}}"),
+                        action: Action::Run("git.stashOp".into(), Some(serde_json::json!({ "op": op, "index": i }))),
+                    })
+                    .collect();
+                let title = match op.as_str() {
+                    "pop" => "Escolha o stash para recuperar e apagar",
+                    "apply" => "Escolha o stash para aplicar",
+                    _ => "Escolha o stash para apagar",
+                };
+                self.open_picker(title, items);
+            }
+            "git.stashOp" => {
+                if let Some(a) = args {
+                    let op = a["op"].as_str().unwrap_or("").to_string();
+                    let i = a["index"].as_u64().unwrap_or(0) as usize;
+                    self.scm.run_op("stash", move |r| r.stash(&op, i));
+                }
+            }
+            "git.merge" => {
+                let current = self.scm.status.branch.clone();
+                let items = self
+                    .scm
+                    .branches
+                    .iter()
+                    .filter(|b| **b != current)
+                    .map(|b| PickItem {
+                        label: b.clone(),
+                        detail: format!("em {current}"),
+                        action: Action::Run("git.mergeFrom".into(), Some(Value::String(b.clone()))),
+                    })
+                    .collect();
+                self.open_picker("Escolha o branch para mesclar", items);
+            }
+            "git.mergeFrom" => {
+                if let Some(Value::String(b)) = args {
+                    self.scm.run_op("merge", move |r| r.merge(&b));
+                }
+            }
+            "git.mergeAbort" => self.scm.run_op("merge --abort", |r| r.merge_abort()),
+            "git.blame.toggleEditorDecoration" => {
+                let on = self.settings.bool("git.blame.editorDecoration.enabled", true);
+                let _ = self.settings.set_user("git.blame.editorDecoration.enabled", Value::Bool(!on));
+                self.status(if on { "Blame da linha escondido" } else { "Blame da linha visível" });
             }
             "git.branch" => {
                 self.dialog =

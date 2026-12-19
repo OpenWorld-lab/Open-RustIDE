@@ -4,6 +4,7 @@
 //! debug adapters, shells, search, git, file watching) runs on other threads or processes
 //! and is polled once per frame, so the UI thread never waits.
 
+pub mod blame;
 pub mod chrome;
 pub mod commands;
 pub mod debug;
@@ -161,6 +162,7 @@ pub struct Workbench {
     pub diffs: std::collections::HashMap<u64, diff_view::DiffTab>,
     pub ext_host: Option<ext_host::ExtHost>,
     pub ext_host_tried: bool,
+    pub blame_rx: Option<std::sync::mpsc::Receiver<blame::BlameResult>>,
     /// Signature help shown while typing a call: (doc, line, help).
     pub signature: Option<(u64, usize, rustide_lsp::SignatureHelp)>,
     pub hover_probe: Option<(u64, Position, Instant, egui::Pos2)>,
@@ -292,6 +294,7 @@ impl Workbench {
             diffs: std::collections::HashMap::new(),
             ext_host: None,
             ext_host_tried: false,
+            blame_rx: None,
             signature: None,
             symbols_doc: None,
             symbols_picker_pending: false,
@@ -1158,6 +1161,7 @@ impl Workbench {
         // Language servers.
         self.lsp_tick();
         self.ext_host_tick();
+        self.blame_tick();
         // Debugger.
         let dbg_events = self.debug.poll();
         for e in dbg_events {

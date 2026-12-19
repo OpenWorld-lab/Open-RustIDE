@@ -142,6 +142,70 @@ impl Repository {
         }
     }
 
+    /// Like `run`, feeding `input` on stdin.
+    fn run_stdin(&self, args: &[&str], input: &str) -> Result<String, String> {
+        use std::io::Write;
+        let mut c = Command::new(&self.git);
+        c.args(args).current_dir(&self.root).env("GIT_OPTIONAL_LOCKS", "0").env("LC_ALL", "C");
+        c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+        rustide_rpc::no_console_window(&mut c);
+        let mut child = c.spawn().map_err(|e| e.to_string())?;
+        let mut stdin = child.stdin.take().ok_or("sem stdin")?;
+        let data = input.as_bytes().to_vec();
+        // Written from another thread so a large file cannot deadlock against stdout.
+        let writer = std::thread::spawn(move || {
+            let _ = stdin.write_all(&data);
+        });
+        let out = child.wait_with_output().map_err(|e| e.to_string())?;
+        let _ = writer.join();
+        if out.status.success() {
+            Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+        } else {
+            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        }
+    }
+
+    /// Who last changed each line (`git blame --line-porcelain`). With `contents`, blames that
+    /// text instead of the file on disk, so unsaved edits show as not committed yet.
+    pub fn blame(&self, path: &Path, contents: Option<&str>) -> Result<Vec<BlameLine>, String> {
+        let r = self.rel(path);
+        let out = match contents {
+            Some(t) => self.run_stdin(&["blame", "--line-porcelain", "--contents", "-", "--", &r], t)?,
+            None => self.run(&["blame", "--line-porcelain", "--", &r])?,
+        };
+        Ok(parse_blame(&out))
+    }
+
+    pub fn stash_push(&self, message: &str) -> Result<String, String> {
+        let mut args = vec!["stash", "push", "--include-untracked"];
+        if !message.trim().is_empty() {
+            args.extend(["-m", message.trim()]);
+        }
+        self.run(&args)
+    }
+
+    /// Stashes as (index, description), newest first.
+    pub fn stash_list(&self) -> Vec<(usize, String)> {
+        self.run(&["stash", "list", "--format=%gs"]).map(|s| s.lines().enumerate().map(|(i, l)| (i, l.to_string())).collect()).unwrap_or_default()
+    }
+
+    /// `pop`, `apply` or `drop` on stash `index`.
+    pub fn stash(&self, op: &str, index: usize) -> Result<String, String> {
+        if !matches!(op, "pop" | "apply" | "drop") {
+            return Err(format!("operação de stash desconhecida: {op}"));
+        }
+        let r = format!("stash@{{{index}}}");
+        self.run(&["stash", op, &r])
+    }
+
+    pub fn merge(&self, branch: &str) -> Result<String, String> {
+        self.run(&["merge", "--no-edit", branch])
+    }
+
+    pub fn merge_abort(&self) -> Result<String, String> {
+        self.run(&["merge", "--abort"])
+    }
+
     pub fn status(&self) -> Result<RepoStatus, String> {
         let out = self.run(&["status", "-z", "-uall"])?;
         let mut st = parse_status(&self.root, &out);
@@ -225,6 +289,40 @@ impl Repository {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct BlameLine {
+    pub hash: String,
+    pub author: String,
+    /// Unix time of the commit.
+    pub time: i64,
+    pub summary: String,
+    /// The line has no commit yet (edited in the buffer or not committed).
+    pub uncommitted: bool,
+}
+
+pub fn parse_blame(out: &str) -> Vec<BlameLine> {
+    let mut lines = Vec::new();
+    let mut cur = BlameLine { hash: String::new(), author: String::new(), time: 0, summary: String::new(), uncommitted: false };
+    for l in out.lines() {
+        if l.starts_with('\t') {
+            lines.push(cur.clone());
+            continue;
+        }
+        let (k, v) = l.split_once(' ').unwrap_or((l, ""));
+        match k {
+            "author" => cur.author = v.to_string(),
+            "author-time" => cur.time = v.parse().unwrap_or(0),
+            "summary" => cur.summary = v.to_string(),
+            _ if k.len() == 40 || k.len() == 64 => {
+                cur.hash = k[..8].to_string();
+                cur.uncommitted = k.bytes().all(|b| b == b'0');
+            }
+            _ => {}
+        }
+    }
+    lines
+}
+
 fn parse_log(out: &str) -> Vec<Commit> {
     out.split('\x1e')
         .filter_map(|r| {
@@ -269,6 +367,70 @@ pub fn strip_unc(p: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stash, blame of unsaved text and merge against a real temporary repository.
+    #[test]
+    fn stash_blame_and_merge_in_a_real_repo() {
+        let Some(git) = rustide_rpc::which("git") else { return };
+        let dir = std::env::temp_dir().join(format!("rustide-git-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sh = |args: &[&str]| {
+            let mut c = Command::new(&git);
+            c.args(args)
+                .current_dir(&dir)
+                .env("GIT_AUTHOR_NAME", "Ana")
+                .env("GIT_AUTHOR_EMAIL", "a@x")
+                .env("GIT_COMMITTER_NAME", "Ana")
+                .env("GIT_COMMITTER_EMAIL", "a@x");
+            assert!(c.output().unwrap().status.success(), "git {args:?}");
+        };
+        sh(&["init", "-q", "-b", "main"]);
+        sh(&["config", "user.name", "Ana"]);
+        sh(&["config", "user.email", "a@x"]);
+        sh(&["config", "commit.gpgsign", "false"]);
+        std::fs::write(dir.join("a.txt"), "um\ndois\n").unwrap();
+        sh(&["add", "."]);
+        sh(&["commit", "-q", "-m", "primeiro"]);
+        let r = Repository::open(&dir, None).unwrap();
+        let f = r.root.join("a.txt");
+
+        let b = r.blame(&f, Some("um\nnovo\ndois\n")).unwrap();
+        assert_eq!(b.len(), 3);
+        assert_eq!((b[0].author.as_str(), b[0].summary.as_str()), ("Ana", "primeiro"));
+        assert!(b[1].uncommitted && !b[2].uncommitted);
+
+        std::fs::write(&f, "um\ndois\ntres\n").unwrap();
+        r.stash_push("teste").unwrap();
+        assert_eq!(std::fs::read_to_string(&f).unwrap().replace("\r\n", "\n"), "um\ndois\n");
+        let list = r.stash_list();
+        assert_eq!(list.len(), 1);
+        assert!(list[0].1.contains("teste"));
+        r.stash("pop", 0).unwrap();
+        assert!(std::fs::read_to_string(&f).unwrap().contains("tres"));
+        assert!(r.stash_list().is_empty());
+        assert!(r.stash("rm -rf", 0).is_err());
+
+        sh(&["commit", "-q", "-am", "tres"]);
+        sh(&["checkout", "-q", "-b", "outra"]);
+        std::fs::write(dir.join("b.txt"), "b\n").unwrap();
+        sh(&["add", "."]);
+        sh(&["commit", "-q", "-m", "b"]);
+        sh(&["checkout", "-q", "main"]);
+        r.merge("outra").unwrap();
+        assert!(r.root.join("b.txt").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn blame_porcelain() {
+        let out = "aaaaaaaabbbbbbbbccccccccddddddddeeeeeeee 1 1 1\nauthor Ana\nauthor-time 1700000000\nsummary Primeiro\nfilename a.rs\n\tfn a() {}\n0000000000000000000000000000000000000000 2 2 1\nauthor Not Committed Yet\nauthor-time 1800000000\nsummary Version of a.rs from a.rs\nfilename a.rs\n\tlet x = 1;\n";
+        let b = parse_blame(out);
+        assert_eq!(b.len(), 2);
+        assert_eq!((b[0].author.as_str(), b[0].time, b[0].summary.as_str(), b[0].uncommitted), ("Ana", 1_700_000_000, "Primeiro", false));
+        assert!(b[1].uncommitted);
+        assert_eq!(b[0].hash, "aaaaaaaa");
+    }
     #[test]
     fn porcelain() {
         let root = Path::new("/r");

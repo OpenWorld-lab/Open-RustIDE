@@ -39,7 +39,6 @@ O trabalho anda em ciclos curtos: inspecionar, entender, achar o problema, plane
 
 O código das extensões já roda em Node.js, num processo separado (`extension-host/host.js`). A API coberta hoje: comandos, mensagens, barra de status, canais de saída, configurações, escolhas rápidas, caixa de texto e área de transferência. Falta:
 
-- Documentos e editores (`workspace.textDocuments`, `window.activeTextEditor`, edições) sincronizados com o editor.
-- Provedores de linguagem registrados por extensões (conclusão, hover, definição, formatação) ligados ao mesmo fluxo do LSP.
+- Mais provedores de linguagem vindos de extensões: definição, formatação, ações de código e diagnósticos (conclusão e hover já funcionam).
 - Webviews, árvores de visualização próprias e controle de versão de extensões.
-- Instalar extensões a partir de um arquivo `.vsix` ou de um registro aberto.
+- Buscar e instalar extensões de um registro aberto (de arquivo `.vsix` já funciona).

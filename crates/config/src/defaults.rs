@@ -82,6 +82,7 @@ pub fn registry() -> Vec<SettingDef> {
         s!("window.zoomLevel", 0, "Zoom (cada passo é 20%)."),
         s!("git.enabled", true, "Usar o Git."),
         s!("git.path", null, "Caminho do git."),
+        s!("git.blame.editorDecoration.enabled", true, "Mostrar no fim da linha do cursor quem a mudou por último, quando e em qual commit."),
         s!("git.autofetch", false, "Buscar atualizações do remoto de tempos em tempos."),
         s!("git.autofetchPeriod", 180, "Segundos entre essas buscas."),
         s!("git.decorations.enabled", true, "Colorir arquivos pelo estado no Git."),

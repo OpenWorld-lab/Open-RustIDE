@@ -34,6 +34,9 @@ pub struct Document {
     pub inlay_asked: u64,
     /// Occurrences of the symbol under the cursor: (version, cursor, char ranges).
     pub highlights: (u64, Position, Vec<(Position, Position)>),
+    /// Who last changed each line, for the version it was computed at.
+    pub blame: (u64, Vec<rustide_git::BlameLine>),
+    pub blame_asked: u64,
 }
 
 pub fn mtime(p: &Path) -> Option<SystemTime> {
@@ -93,6 +96,8 @@ impl Document {
             bracket_depths: (u64::MAX, Vec::new()),
             inlay: Vec::new(),
             inlay_asked: u64::MAX,
+            blame: (u64::MAX, Vec::new()),
+            blame_asked: u64::MAX,
             highlights: (u64::MAX, Position::new(usize::MAX, 0), Vec::new()),
             diagnostics: Vec::new(),
             hunks: Vec::new(),
