@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 pub enum Msg {
     Search(String, Result<Vec<Listing>, String>),
-    Installed(String, Result<rustide_extensions::Extension, String>),
+    Installed(String, Result<Box<rustide_extensions::Extension>, String>),
 }
 
 #[derive(Default)]
@@ -101,7 +101,7 @@ impl Workbench {
         let (tx, rx) = channel();
         self.market.rx.push(rx);
         std::thread::spawn(move || {
-            let r = registry::install(&l, &root);
+            let r = registry::install(&l, &root).map(Box::new);
             let _ = tx.send(Msg::Installed(l.id.clone(), r));
         });
     }
