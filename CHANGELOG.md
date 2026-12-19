@@ -29,7 +29,7 @@
 - Quando o servidor de linguagem para, aparece um aviso dizendo onde ver o motivo (e, para o rust-analyzer, como instalar).
 - Correção: o pedido de dicas mandava uma linha além do fim do arquivo e o servidor recusava.
 - **Diff lado a lado** no controle de versão: clicar num arquivo alterado mostra a versão anterior à esquerda e a atual à direita, alinhadas, com cores de sintaxe, contagem +/−, setas para a alteração anterior/próxima e `Abrir arquivo`. Arquivos preparados comparam HEAD com o índice.
-- Snippets: os das extensões e os seus (`Preferências: configurar snippets do usuário`) aparecem na conclusão, com campos (`$1`, `${1:texto}`, escolhas), variáveis de arquivo e a indentação da linha.
+- Snippets: os das extensões e os seus (`Preferências: configurar snippets do usuário`) aparecem na conclusão, com campos (`$1`, `${1:texto}`, escolhas), variáveis de arquivo e a indentação da linha; Tab pula para o próximo campo e Esc encerra.
 - Atalhos declarados por extensões passam a valer; os seus em `keybindings.json` continuam valendo por cima.
 - Atualizações de extensões: ao abrir Extensões, as instaladas são comparadas com o registro e ganham o botão Atualizar (`extensions.autoCheckUpdates`).
 - Loja de extensões: a busca em Extensões também procura no Open VSX (registro aberto, `extensions.registry.url`) e instala com um clique.

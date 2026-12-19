@@ -37,6 +37,9 @@ pub struct Document {
     /// Who last changed each line, for the version it was computed at.
     pub blame: (u64, Vec<rustide_git::BlameLine>),
     pub blame_asked: u64,
+    /// Fields of the snippet still to visit with Tab, as (start, end) distances in bytes from
+    /// the end of the document, which stay right while typing in an earlier field.
+    pub snippet_fields: Vec<(usize, usize)>,
 }
 
 pub fn mtime(p: &Path) -> Option<SystemTime> {
@@ -98,6 +101,7 @@ impl Document {
             inlay_asked: u64::MAX,
             blame: (u64::MAX, Vec::new()),
             blame_asked: u64::MAX,
+            snippet_fields: Vec::new(),
             highlights: (u64::MAX, Position::new(usize::MAX, 0), Vec::new()),
             diagnostics: Vec::new(),
             hunks: Vec::new(),

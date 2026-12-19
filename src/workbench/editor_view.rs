@@ -1171,8 +1171,13 @@ fn editor_input(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
                         }
                         doc.ed.newline()
                     }
-                    Key::Tab if !m.ctrl && !m.shift => doc.ed.tab(),
+                    Key::Tab if !m.ctrl && !m.shift => {
+                        if !next_snippet_field(doc) {
+                            doc.ed.tab()
+                        }
+                    }
                     Key::Escape => {
+                        doc.snippet_fields.clear();
                         if wb.find.visible {
                             wb.find.visible = false;
                         } else if doc.ed.selections.len() > 1 {
@@ -1256,26 +1261,55 @@ fn accept_completion(doc: &mut super::document::Document, item: &CompletionItem,
     };
     let a = doc.ed.model.offset_of(start);
     let b = doc.ed.model.offset_of(end);
-    let (text, field) = if item.snippet {
+    let (text, fields) = if item.snippet {
         insert_snippet_text(doc, start.line, &item.insert_text)
     } else {
         let n = item.insert_text.chars().count();
-        (item.insert_text.clone(), (n, n))
+        (item.insert_text.clone(), vec![(n, n)])
     };
     doc.ed.replace_ranges(vec![(a, b, text.clone())]);
-    // Offsets are bytes; the first field is a char range inside the inserted text.
-    let byte = |c: usize| text.char_indices().nth(c).map(|(i, _)| i).unwrap_or(text.len());
-    let fs = doc.ed.model.position_of(a + byte(field.0));
-    let fe = doc.ed.model.position_of(a + byte(field.1));
+    // Offsets are bytes; fields are char ranges inside the inserted text.
+    let byte = |c: usize| a + text.char_indices().nth(c).map(|(i, _)| i).unwrap_or(text.len());
+    let fields: Vec<(usize, usize)> = fields.iter().map(|&(s, e)| (byte(s), byte(e))).collect();
+    select_bytes(doc, fields[0]);
+    let len = doc_len(doc);
+    doc.snippet_fields = fields[1..].iter().map(|&(s, e)| (len - s, len - e)).collect();
+}
+
+fn doc_len(doc: &super::document::Document) -> usize {
+    let last = doc.ed.model.line_count().saturating_sub(1);
+    doc.ed.model.offset_of(Position::new(last, doc.ed.model.line_len_chars(last)))
+}
+
+fn select_bytes(doc: &mut super::document::Document, (s, e): (usize, usize)) {
+    let fs = doc.ed.model.position_of(s);
+    let fe = doc.ed.model.position_of(e);
     doc.ed.set_cursor(fs, false);
     if fe != fs {
         doc.ed.set_cursor(fe, true);
     }
 }
 
+/// Tab inside a snippet: selects its next field. False when there is none left to visit or the
+/// cursor already went past it (the snippet session then ends).
+pub fn next_snippet_field(doc: &mut super::document::Document) -> bool {
+    if doc.snippet_fields.is_empty() {
+        return false;
+    }
+    let (ds, de) = doc.snippet_fields.remove(0);
+    let len = doc_len(doc);
+    let cur = doc.ed.model.offset_of(doc.ed.primary().head);
+    if ds > len || cur > len - ds {
+        doc.snippet_fields.clear();
+        return false;
+    }
+    select_bytes(doc, (len - ds, len - de.min(ds)));
+    true
+}
+
 /// Expands a snippet for insertion on `line`: later lines keep that line's indentation and
-/// tabs follow the document's indentation setting.
-pub fn insert_snippet_text(doc: &super::document::Document, line: usize, body: &str) -> (String, (usize, usize)) {
+/// tabs follow the document's indentation setting. Fields come back in Tab order.
+pub fn insert_snippet_text(doc: &super::document::Document, line: usize, body: &str) -> (String, Vec<(usize, usize)>) {
     let indent: String = doc.ed.model.line(line).chars().take_while(|c| c.is_whitespace()).collect();
     let unit = if doc.ed.options.insert_spaces { " ".repeat(doc.ed.options.tab_size) } else { "\t".into() };
     let file = doc.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -1286,38 +1320,25 @@ pub fn insert_snippet_text(doc: &super::document::Document, line: usize, body: &
         "TM_CURRENT_LINE" => Some(doc.ed.model.line(line)),
         _ => None,
     };
-    let (text, field) = rustide_text::snippet::expand(body, &var);
-    // Re-indent while keeping the field's char positions right.
+    let (text, fields) = rustide_text::snippet::expand_fields(body, &var);
+    // Re-indent, remembering where each original char lands in the output.
     let mut out = String::new();
-    let (mut fs, mut fe) = field;
-    for (n, ch) in text.chars().enumerate() {
-        let added_before = out.chars().count() as isize - n as isize;
-        if n == field.0 {
-            fs = (n as isize + added_before) as usize;
-        }
-        if n == field.1 {
-            fe = (n as isize + added_before) as usize;
-        }
-        match ch {
-            '\t' => out.push_str(&unit),
-            '\n' => {
-                out.push('\n');
-                out.push_str(&indent);
-            }
-            c => out.push(c),
-        }
+    let mut map = Vec::with_capacity(text.len() + 1);
+    let mut count = 0usize;
+    for ch in text.chars() {
+        map.push(count);
+        let piece: String = match ch {
+            '\t' => unit.clone(),
+            '\n' => format!("\n{indent}"),
+            c => c.to_string(),
+        };
+        count += piece.chars().count();
+        out.push_str(&piece);
     }
-    let total = text.chars().count();
-    let extra = out.chars().count() as isize - total as isize;
-    if field.0 >= total {
-        fs = (field.0 as isize + extra) as usize;
-    }
-    if field.1 >= total {
-        fe = (field.1 as isize + extra) as usize;
-    }
-    (out, (fs, fe))
+    map.push(count);
+    let at = |c: usize| map.get(c).copied().unwrap_or(count);
+    (out, fields.into_iter().map(|(s, e)| (at(s), at(e))).collect())
 }
-
 fn completion_widget(wb: &mut Workbench, ui: &mut egui::Ui, id: u64) {
     let Some(cmp) = &wb.completion else { return };
     if cmp.doc != id {
@@ -1664,5 +1685,11 @@ mod snippet_tests {
         assert_eq!(doc.ed.model.text(), "    fn nome() {\n        \n    }\n");
         let s = doc.ed.primary();
         assert_eq!((s.anchor, s.head), (Position::new(0, 7), Position::new(0, 11)));
+        // Typing over the first field keeps the next one ($0) in place, and Tab gets there.
+        doc.ed.type_text("soma");
+        doc.ed.type_text("_total");
+        assert!(next_snippet_field(&mut doc));
+        assert_eq!(doc.ed.primary().head, Position::new(1, 8));
+        assert!(!next_snippet_field(&mut doc));
     }
 }

@@ -5,15 +5,25 @@
 /// The text a snippet inserts and the first field to put the cursor on, as a char range
 /// inside that text (the lowest `$n` with n ≥ 1, else `$0`, else the end).
 pub fn expand(body: &str, var: &dyn Fn(&str) -> Option<String>) -> (String, (usize, usize)) {
+    let (text, fields) = expand_fields(body, var);
+    (text, fields[0])
+}
+
+/// Like [`expand`], with every field in Tab order: `$1`, `$2`, ... (first occurrence of each),
+/// then `$0`, or the end when there is no `$0`. Never empty.
+pub fn expand_fields(body: &str, var: &dyn Fn(&str) -> Option<String>) -> (String, Vec<(usize, usize)>) {
     let chars: Vec<char> = body.chars().collect();
     let mut out = String::new();
     let mut fields: Vec<(u32, usize, usize)> = Vec::new();
     let mut i = 0;
     parse(&chars, &mut i, &mut out, &mut fields, var, false);
-    let first = fields.iter().filter(|f| f.0 > 0).min_by_key(|f| (f.0, f.1)).or_else(|| fields.iter().find(|f| f.0 == 0));
     let n = out.chars().count();
-    let at = first.map(|f| (f.1, f.2)).unwrap_or((n, n));
-    (out, at)
+    let mut numbered: Vec<(u32, usize, usize)> = fields.iter().copied().filter(|f| f.0 > 0).collect();
+    numbered.sort_by_key(|f| (f.0, f.1));
+    numbered.dedup_by_key(|f| f.0);
+    let mut order: Vec<(usize, usize)> = numbered.into_iter().map(|f| (f.1, f.2)).collect();
+    order.push(fields.iter().find(|f| f.0 == 0).map(|f| (f.1, f.2)).unwrap_or((n, n)));
+    (out, order)
 }
 
 fn parse(c: &[char], i: &mut usize, out: &mut String, fields: &mut Vec<(u32, usize, usize)>, var: &dyn Fn(&str) -> Option<String>, nested: bool) {
@@ -129,5 +139,8 @@ mod tests {
         assert_eq!(x("// $TM_FILENAME ${UNKNOWN:padrão}"), ("// a.rs padrão".into(), (14, 14)));
         assert_eq!(x(r"preço \$5 \}"), ("preço $5 }".into(), (10, 10)));
         assert_eq!(x("sem campos"), ("sem campos".into(), (10, 10)));
+        let (t, f) = expand_fields("for ${1:i} in ${2:0..n} {$0} $1", &|_| None);
+        assert_eq!(t, "for i in 0..n {} ");
+        assert_eq!(f, vec![(4, 5), (9, 13), (15, 15)]);
     }
 }
